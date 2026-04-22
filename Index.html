@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="theme-color" content="#0f0f1a"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="turma"/>
+  <title>turma</title>
+  <style>
+    html,body{margin:0;padding:0;background:#060610;min-height:100vh}
+    #root{min-height:100vh}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+const FORTALEZA = { lat: -3.7319, lng: -38.5267, zoom: 13 };
+
+const ALL_EMOJIS = [
+  // Tier 0 – 0 invites (starter)
+  "😊","😎",
+  // Tier 1 – 3 invites
+  "😄",
+  // Tier 2 – 10 invites
+  "🥳","😈","🤓",
+  // Tier 3 – 15 invites
+  "👻","🤖","🦊",
+  // Tier 4 – 20 invites
+  "🐉","🦋","🌙",
+  // Tier 5 – 25 invites
+  "⚡","🔥","🌊",
+  // Tier 6 – 30 invites
+  "🎭","💎","🚀",
+  // Tier 7 – 35 invites
+  "🦄","🌈","🎯",
+  // Tier 8 – 40 invites
+  "👑","🌟","🎪",
+  // Tier 9 – 45 invites
+  "🔮","🎨","🌀",
+  // Tier 10 – 50 invites (ultra raro)
+  "👾","💫","🪐",
+];
+
+const MILESTONES = [
+  {at:0,u:2},{at:3,u:1},{at:10,u:3},{at:15,u:3},{at:20,u:3},
+  {at:25,u:3},{at:30,u:3},{at:35,u:3},{at:40,u:3},{at:45,u:3},{at:50,u:3},
+];
+const getUnlocked   = n => Math.min(30, MILESTONES.filter(m => n >= m.at).reduce((a,m) => a+m.u, 0));
+const nextMilestone = n => MILESTONES.find(m => n < m.at)?.at ?? null;
+
+const ONLINE_OPTS = [
+  {pt:"1 min",  en:"1 min",   secs:60,    icon:"⚡"},
+  {pt:"15 min", en:"15 min",  secs:900,   icon:"🕐"},
+  {pt:"1 hora", en:"1 hour",  secs:3600,  icon:"⏰"},
+  {pt:"3 horas",en:"3 hours", secs:10800, icon:"🌙"},
+  {pt:"24 hrs", en:"24 hrs",  secs:86400, icon:"🌅"},
+];
+
+// Translations – only strings, no JSX
+const L = {
+  pt: {
+    offline:"OFFLINE", online:"ONLINE",
+    goOnline:"Ficar ONLINE", tagline:"encontre seus amigos",
+    firstTime:"Primeira vez? Criar conta",
+    howLong:"Por quanto tempo online?",
+    autoOffHint:"Você ficará offline automaticamente.",
+    navMap:"MAPA", navFriends:"AMIGOS", navEvents:"CHAMADOS",
+    navBombando:"BOMBANDO", navProfile:"PERFIL",
+    noFriends:"Nenhum amigo ainda.",
+    onlineNow:"🟢 online agora", seenAgo:"⚫ visto há",
+    pendingTitle:"PEDIDOS RECEBIDOS", reqNote:"Quer entrar na sua turma",
+    accept:"✓ Aceitar", reject:"✕ Recusar",
+    turmaTab:"Turma", invitesTab:"Convites", agendaTab:"Agenda",
+    contactsNotIn:"CONTATOS NÃO NO TURMA",
+    allInTurma:"Todos já estão no turma!",
+    sendVia:"ENVIAR VIA", closeBtn:"Fechar", inviteBtn:"Convidar",
+    noInvites:"Nenhum convite pendente.",
+    expired:"EXPIRADO", daysLeft:"D RESTANTES",
+    menuDots:"···", doDelete:"🗑️ Desfazer amizade",
+    doBlock:"🚫 Bloquear", doUnblock:"🔓 Desbloquear",
+    blocked:"Bloqueado 🔒",
+    confirmDelete:"Remove a amizade nos dois aplicativos.",
+    confirmBlock:"Bloqueia solicitações desta pessoa.",
+    confirmUnblock:"Permite que a pessoa solicite amizade novamente.",
+    confirmBtn:"Confirmar", cancelBtn:"Cancelar",
+    eventsTitle:"CHAMADOS", newEvent:"+ Novo",
+    going:"✅ Vou!", maybe:"🤔 Talvez", notGoing:"❌ Não",
+    confirmed:"✅ Confirmado", maybeLbl:"🤔 Talvez", declined:"❌ Não vai",
+    change:"alterar", seeBombando:"🔥 Ver no Bombando →",
+    bombandoTitle:"GALERAS NO MESMO LOCAL 🔥",
+    noBombando:"Nenhuma galera junta agora.",
+    noBombandoHint:"3+ amigos no mesmo local aparecem aqui!",
+    togetherLbl:"juntos", tapDetails:"toque para detalhes",
+    tapClose:"toque para fechar",
+    fromEvent:"DO CHAMADO", trendingNow:"🔥 BOMBANDO AGORA",
+    signalTitle:"SEU SINAL",
+    s1:"🏃 Tô indo!", s2:"🙅 Não vou", s3:"😤 Nem chamam!",
+    s1c:"#4ade80", s2c:"#f87171", s3c:"#a78bfa",
+    mediaTitle:"MÍDIA", noMedia:"Nenhuma mídia ainda",
+    addPhoto:"📷 Foto", addAudio:"🎙️ Áudio",
+    cameraTitle:"Adicionar foto",
+    cameraPerm:"Para adicionar fotos, precisamos acessar sua câmera ou galeria.",
+    cameraBtn:"📷 Câmera", cameraDesc:"Tirar foto agora",
+    galleryBtn:"🖼️ Galeria", galleryDesc:"Escolher da galeria",
+    audioTitle:"🎙️ Áudio para a galera",
+    audioPerm:"Para gravar áudio precisamos acessar seu microfone.",
+    allowMic:"Permitir microfone",
+    tapRecord:"Toque para gravar", stopRec:"⏹ Parar",
+    reRecord:"Regravar", sendAudio:"Enviar 🎙️",
+    profileTitle:"Perfil", avatarTitle:"Avatar no mapa",
+    inviteBtn2:"Convidar amigos — desbloquear emojis 🚀",
+    settingsBtn:"⚙️ Configurações", goOffline:"Ficar offline / sair",
+    settingsTitle:"Configurações", langTitle:"Idioma",
+    screenshotTitle:"Proteção de tela",
+    screenshotNote:"Cópia de tela dificultada. Para proteção total use o app nativo.",
+    deleteAccTitle:"Deletar conta",
+    deleteAccNote:"Remove todos os seus dados permanentemente.",
+    deleteBtn:"Deletar conta",
+    deleteConfirmTitle:"Deletar conta?",
+    deleteConfirmNote:"Isso apagará seu perfil, amigos e histórico. Esta ação não pode ser desfeita.",
+    deleteConfirmBtn:"Sim, deletar tudo",
+    inviteModalTitle:"Convidar amigos",
+    yourLink:"SEU LINK DE CONVITE",
+    linkDesc:"Quem clicar fará o cadastro e será vinculado à sua turma automaticamente.",
+    copyBtn:"Copiar", copiedBtn:"✓ Copiado",
+    simulateBtn:"🔗 Simular: abrir link como novo usuário",
+    invitesSent:"convites enviados.",
+    moreNeeded:"Faltam {n} para novos emojis!",
+    allUnlocked:"🎉 Todos os emojis desbloqueados!",
+    viaWhatsApp:"Enviar no WhatsApp",
+    viaSMS:"Enviar por SMS",
+    viaEmail:"Enviar por e-mail",
+    linkedNote:"conta vinculada ao clicar",
+    newCadTitle:"NOVO CADASTRO",
+    phoneTitle:"Seu telefone é\nseu identificador",
+    phoneNote:"Confirmaremos via SMS.",
+    phoneLbl:"NÚMERO DE TELEFONE",
+    sendSms:"Enviar código SMS",
+    smsTitle:"Confirmar número",
+    smsSim:"SMS SIMULADO — turma",
+    smsCode:"Código:",
+    smsLbl:"CÓDIGO DE 6 DÍGITOS",
+    smsConfirm:"Confirmar",
+    gpsTitle:"Usar minha localização",
+    gpsNote:"O turma precisa saber onde você está para aparecer no mapa dos seus amigos.",
+    gpsAllow:"Permitir localização",
+    gpsSkip:"Agora não",
+    profileSetup:"Criar perfil",
+    nameLbl:"SEU NOME",
+    namePlaceholder:"Como te chamam?",
+    createAcc:"Criar conta ✓",
+    refBannerPre:"Convite de",
+    refBannerSuf:"Após o cadastro você será adicionado à turma de",
+    gpsActive:"📍 GPS ativo",
+    gpsOff:"📍 GPS inativo",
+    unlockedOf:"/30 desbloqueados ·",
+    nextAt:"próximo: {m} ({n} faltam)",
+    back:"← Voltar",
+    invitedBy:"convidou você",
+  },
+  en: {
+    offline:"OFFLINE", online:"ONLINE",
+    goOnline:"Go ONLINE", tagline:"find your friends",
+    firstTime:"First time? Create account",
+    howLong:"How long online?",
+    autoOffHint:"You'll go offline automatically.",
+    navMap:"MAP", navFriends:"FRIENDS", navEvents:"EVENTS",
+    navBombando:"HOT", navProfile:"PROFILE",
+    noFriends:"No friends yet.",
+    onlineNow:"🟢 online now", seenAgo:"⚫ last seen",
+    pendingTitle:"FRIEND REQUESTS", reqNote:"Wants to join your squad",
+    accept:"✓ Accept", reject:"✕ Reject",
+    turmaTab:"Squad", invitesTab:"Invites", agendaTab:"Contacts",
+    contactsNotIn:"CONTACTS NOT ON TURMA",
+    allInTurma:"Everyone's already on turma!",
+    sendVia:"SEND VIA", closeBtn:"Close", inviteBtn:"Invite",
+    noInvites:"No pending invites.",
+    expired:"EXPIRED", daysLeft:"D LEFT",
+    menuDots:"···", doDelete:"🗑️ Remove friend",
+    doBlock:"🚫 Block", doUnblock:"🔓 Unblock",
+    blocked:"Blocked 🔒",
+    confirmDelete:"Removes the friendship on both sides.",
+    confirmBlock:"Blocks friend requests from this person.",
+    confirmUnblock:"Allows this person to send requests again.",
+    confirmBtn:"Confirm", cancelBtn:"Cancel",
+    eventsTitle:"EVENTS", newEvent:"+ New",
+    going:"✅ Going!", maybe:"🤔 Maybe", notGoing:"❌ No",
+    confirmed:"✅ Confirmed", maybeLbl:"🤔 Maybe", declined:"❌ Not going",
+    change:"change", seeBombando:"🔥 See in Hot →",
+    bombandoTitle:"CREW AT SAME SPOT 🔥",
+    noBombando:"No crew together right now.",
+    noBombandoHint:"3+ friends at the same spot show here!",
+    togetherLbl:"together", tapDetails:"tap for details",
+    tapClose:"tap to close",
+    fromEvent:"FROM EVENT", trendingNow:"🔥 TRENDING NOW",
+    signalTitle:"YOUR SIGNAL",
+    s1:"🏃 On my way!", s2:"🙅 Not going", s3:"😤 Nobody called!",
+    s1c:"#4ade80", s2c:"#f87171", s3c:"#a78bfa",
+    mediaTitle:"MEDIA", noMedia:"No media yet",
+    addPhoto:"📷 Photo", addAudio:"🎙️ Audio",
+    cameraTitle:"Add photo",
+    cameraPerm:"To add photos we need access to your camera or gallery.",
+    cameraBtn:"📷 Camera", cameraDesc:"Take a photo now",
+    galleryBtn:"🖼️ Gallery", galleryDesc:"Choose from gallery",
+    audioTitle:"🎙️ Audio for the crew",
+    audioPerm:"To record audio we need access to your microphone.",
+    allowMic:"Allow microphone",
+    tapRecord:"Tap to record", stopRec:"⏹ Stop",
+    reRecord:"Re-record", sendAudio:"Send 🎙️",
+    profileTitle:"Profile", avatarTitle:"Map avatar",
+    inviteBtn2:"Invite friends — unlock emojis 🚀",
+    settingsBtn:"⚙️ Settings", goOffline:"Go offline / sign out",
+    settingsTitle:"Settings", langTitle:"Language",
+    screenshotTitle:"Screen protection",
+    screenshotNote:"Screenshot restricted. For full protection use the native app.",
+    deleteAccTitle:"Delete account",
+    deleteAccNote:"Permanently removes all your data.",
+    deleteBtn:"Delete account",
+    deleteConfirmTitle:"Delete account?",
+    deleteConfirmNote:"This will permanently delete your profile, friends and history. This cannot be undone.",
+    deleteConfirmBtn:"Yes, delete everything",
+    inviteModalTitle:"Invite friends",
+    yourLink:"YOUR INVITE LINK",
+    linkDesc:"Anyone who clicks will sign up and be linked to your squad automatically.",
+    copyBtn:"Copy", copiedBtn:"✓ Copied",
+    simulateBtn:"🔗 Simulate: open as new user",
+    invitesSent:"invites sent.",
+    moreNeeded:"Need {n} more for new emojis!",
+    allUnlocked:"🎉 All emojis unlocked!",
+    viaWhatsApp:"Send on WhatsApp",
+    viaSMS:"Send via SMS",
+    viaEmail:"Send via Email",
+    linkedNote:"account linked on click",
+    newCadTitle:"NEW ACCOUNT",
+    phoneTitle:"Your phone is\nyour identifier",
+    phoneNote:"We'll verify via SMS.",
+    phoneLbl:"PHONE NUMBER",
+    sendSms:"Send SMS code",
+    smsTitle:"Confirm number",
+    smsSim:"SIMULATED SMS — turma",
+    smsCode:"Code:",
+    smsLbl:"6-DIGIT CODE",
+    smsConfirm:"Confirm",
+    gpsTitle:"Use my location",
+    gpsNote:"turma needs to know where you are to show you on your friends' map.",
+    gpsAllow:"Allow location",
+    gpsSkip:"Not now",
+    profileSetup:"Create profile",
+    nameLbl:"YOUR NAME",
+    namePlaceholder:"What do they call you?",
+    createAcc:"Create account ✓",
+    refBannerPre:"Invite from",
+    refBannerSuf:"After signing up you'll be added to",
+    gpsActive:"📍 GPS active",
+    gpsOff:"📍 GPS off",
+    unlockedOf:"/30 unlocked ·",
+    nextAt:"next: {m} ({n} left)",
+    back:"← Back",
+    invitedBy:"invited you",
+  },
+};
+
+// ─── Demo data ────────────────────────────────────────────────────────────────
+const FRIENDS_INIT = [
+  {id:"f01",name:"Ana Lima",    emoji:"🤩",color:"#FF6B6B",lat:-3.7198,lng:-38.5121,online:true, seen:"agora",cid:"iracema"},
+  {id:"f02",name:"Bruno Melo",  emoji:"😎",color:"#4ECDC4",lat:-3.7210,lng:-38.5105,online:true, seen:"agora",cid:"iracema"},
+  {id:"f03",name:"Carla Dias",  emoji:"😊",color:"#FFE66D",lat:-3.7440,lng:-38.5020,online:false,seen:"1h",   cid:null},
+  {id:"f04",name:"Diego Souza", emoji:"👻",color:"#A8E6CF",lat:-3.7195,lng:-38.5130,online:true, seen:"agora",cid:"iracema"},
+  {id:"f05",name:"Emi Nakamura",emoji:"🌙",color:"#FF8B94",lat:-3.7330,lng:-38.4940,online:true, seen:"5min", cid:null},
+  {id:"f06",name:"Felipe Costa",emoji:"🔥",color:"#B8B8FF",lat:-3.7500,lng:-38.5270,online:false,seen:"3h",  cid:null},
+];
+const CLUSTERS_INIT = [
+  {id:"iracema",name:"Praia de Iracema",icon:"🏖️",lat:-3.7200,lng:-38.5118,fids:["f01","f02","f04"]},
+];
+const AGENDA_INIT = [
+  {id:"a01",name:"Lucas Ferreira", phone:"(85) 99999-0001",initials:"LF",color:"#7c3aed"},
+  {id:"a02",name:"Beatriz Costa",  phone:"(85) 98888-0002",initials:"BC",color:"#db2777"},
+  {id:"a03",name:"Marcos Oliveira",phone:"(85) 97777-0003",initials:"MO",color:"#d97706"},
+  {id:"a04",name:"Juliana Ribeiro",phone:"(85) 96666-0004",initials:"JR",color:"#0891b2"},
+];
+const n0 = Date.now();
+const INVITES_INIT = [
+  {id:"i01",name:"Rafael Santos",phone:"(85) 98800-0001",sentAt:new Date(n0-8*864e5).toISOString()},
+  {id:"i02",name:"Priscila Melo", phone:"(85) 97700-0002",sentAt:new Date(n0-3*864e5).toISOString()},
+];
+const EVENTS_INIT = [{
+  id:1,title:"Pôr do sol na Beira Mar",emoji:"🌅",
+  place:{id:2,name:"Av. Beira Mar",address:"Meireles, Fortaleza",icon:"🌊",lat:-3.7294,lng:-38.5093},
+  date:"2026-04-20",time:"17:30",creator:"Você",
+  group:["f01","f02","f03","f04"],
+  rsvps:{f01:"sim",f02:"talvez",f03:null,f04:"sim"},
+  migrated:false,
+}];
+const PLACES = [
+  {id:1,name:"Praia de Iracema",    address:"Iracema, Fortaleza",  cat:"Praia",   icon:"🏖️",lat:-3.7200,lng:-38.5118},
+  {id:2,name:"Av. Beira Mar",       address:"Meireles, Fortaleza", cat:"Orla",    icon:"🌊",lat:-3.7294,lng:-38.5093},
+  {id:3,name:"Shopping Iguatemi",   address:"Aldeota, Fortaleza",  cat:"Shopping",icon:"🛍️",lat:-3.7400,lng:-38.4960},
+  {id:4,name:"Bar do Meio",         address:"Iracema, Fortaleza",  cat:"Bar",     icon:"🍺",lat:-3.7195,lng:-38.5130},
+  {id:5,name:"Parque Adahil Barreto",address:"Papicu, Fortaleza",  cat:"Parque",  icon:"🌳",lat:-3.7450,lng:-38.4890},
+  {id:6,name:"Dragão do Mar",       address:"Centro, Fortaleza",   cat:"Cultura", icon:"🎭",lat:-3.7245,lng:-38.5290},
+];
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+const fmtPhone = v => {
+  const n = v.replace(/\D/g,"").slice(0,11);
+  if (n.length<=2) return n;
+  if (n.length<=7) return `(${n.slice(0,2)}) ${n.slice(2)}`;
+  return `(${n.slice(0,2)}) ${n.slice(2,7)}-${n.slice(7)}`;
+};
+const daysLeft = iso => Math.max(0, 7-Math.floor((Date.now()-new Date(iso))/864e5));
+const isExp    = iso => daysLeft(iso) === 0;
+const fmtDate  = d   => new Date(d+"T00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"numeric",month:"short"});
+const fmtSecs  = s   => { if(s<=0)return"0s"; if(s<60)return`${s}s`; if(s<3600)return`${Math.floor(s/60)}min`; return`${Math.floor(s/3600)}h${String(Math.floor((s%3600)/60)).padStart(2,"0")}m`; };
+const mkCode   = ()  => Math.random().toString(36).substring(2,8).toUpperCase();
+const rsvpN    = (ev, t2, myRsvps) => {
+  const all = {...ev.rsvps, ...(myRsvps[ev.id] ? {_me:myRsvps[ev.id]} : {})};
+  return Object.values(all).filter(v=>v===t2).length;
+};
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+input,textarea{-webkit-user-select:text!important;user-select:text!important}
+@media print{body{display:none!important}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glowG{0%,100%{box-shadow:0 0 22px rgba(74,222,128,.28)}50%{box-shadow:0 0 44px rgba(74,222,128,.55)}}
+@keyframes spark{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes fire{0%,100%{text-shadow:0 0 8px #f97316}50%{text-shadow:0 0 24px #f97316}}
+@keyframes bnc{0%,100%{transform:scale(1)}30%{transform:scale(1.2)}60%{transform:scale(.94)}}
+@keyframes recPls{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes popIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+input,button{outline:none!important;font-family:'DM Sans',sans-serif}
+input::placeholder{color:#32324c}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#1e1e30;border-radius:2px}
+.leaflet-container{background:#0b1018!important}
+.leaflet-popup-content-wrapper{background:#151525!important;color:#e2e2e2!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:14px!important;padding:0!important}
+.leaflet-popup-content{margin:12px 16px!important}
+.leaflet-popup-tip{background:#151525!important}
+.leaflet-popup-close-button{color:#555!important;top:8px!important;right:10px!important}
+.leaflet-control-zoom a{background:#151525!important;color:#4ade80!important;border-color:#2a2a3e!important}
+.leaflet-control-attribution{display:none!important}
+`;
+const V = {
+  card:{background:"rgba(255,255,255,.035)",border:"1px solid rgba(255,255,255,.07)",borderRadius:16},
+  inp: {width:"100%",background:"rgba(255,255,255,.055)",border:"1px solid rgba(255,255,255,.1)",borderRadius:12,padding:"12px 14px",color:"#fff",fontSize:14},
+  lbl: {fontSize:9.5,color:"#3e3e5e",fontWeight:700,letterSpacing:1.3,display:"block",marginBottom:7},
+  pg:  {width:"100%",padding:"14px",background:"linear-gradient(135deg,#4ade80,#22c55e)",border:"none",borderRadius:14,cursor:"pointer",color:"#051205",fontWeight:700,fontSize:14},
+  gg:  {width:"100%",padding:"12px",background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.08)",borderRadius:14,cursor:"pointer",color:"#666",fontWeight:600,fontSize:13},
+  rr:  {width:"100%",padding:"12px",background:"rgba(248,113,113,.08)",border:"1px solid rgba(248,113,113,.25)",borderRadius:14,cursor:"pointer",color:"#f87171",fontWeight:700,fontSize:13},
+};
+
+// ─── MapView ──────────────────────────────────────────────────────────────────
+function MapView({ friends, myEmoji, myPos, isOnline, clusters, visible, blocked }) {
+  const divRef = useRef(null), mapRef = useRef(null), grpRef = useRef(null);
+  const [rdy, setRdy] = useState(false);
+
+  useEffect(() => {
+    if (window.L) { setRdy(true); return; }
+    const l = document.createElement("link"); l.rel="stylesheet"; l.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(l);
+    const s = document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; s.onload=()=>setRdy(true); document.head.appendChild(s);
+  }, []);
+
+  useEffect(() => {
+    if (!rdy || !divRef.current || mapRef.current) return;
+    const L = window.L;
+    const map = L.map(divRef.current, {center:[myPos?.lat??FORTALEZA.lat, myPos?.lng??FORTALEZA.lng], zoom:FORTALEZA.zoom, zoomControl:false, attributionControl:false});
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {maxZoom:19,subdomains:"abcd"}).addTo(map);
+    L.control.zoom({position:"bottomright"}).addTo(map);
+    mapRef.current = map; grpRef.current = L.layerGroup().addTo(map);
+  }, [rdy]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!rdy || !mapRef.current || !grpRef.current) return;
+    const L = window.L, grp = grpRef.current;
+    grp.clearLayers();
+    const lat = myPos?.lat ?? FORTALEZA.lat, lng = myPos?.lng ?? FORTALEZA.lng;
+    // Me
+    L.marker([lat, lng], {
+      icon: L.divIcon({ html:`<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 28px rgba(59,130,246,.65);">${myEmoji}</div>`, className:"", iconSize:[52,52], iconAnchor:[26,52] }),
+      zIndexOffset: 1000,
+    }).bindPopup(`<b>Você</b><br><span style="color:#3b82f6;font-size:11px">📍 Sua localização</span>`).addTo(grp);
+    if (isOnline) {
+      // Cluster rings
+      clusters.forEach(cl => {
+        const n = cl.fids.filter(id => friends.find(f=>f.id===id)?.online).length;
+        if (n < 3) return;
+        L.marker([cl.lat, cl.lng], {
+          icon: L.divIcon({ html:`<div style="width:76px;height:76px;border-radius:50%;background:rgba(249,115,22,.12);border:2px dashed rgba(249,115,22,.5);display:flex;align-items:center;justify-content:center;text-align:center;color:#f97316;font-weight:700;font-size:10px;line-height:1.4;">🔥 ${n}<br>juntos</div>`, className:"", iconSize:[76,76], iconAnchor:[38,38] }),
+          zIndexOffset: -100,
+        }).bindPopup(`<b>${cl.icon} ${cl.name}</b>`).addTo(grp);
+      });
+      // Online friends (not blocked)
+      friends.filter(f => f.online && !blocked.includes(f.id)).forEach(f => {
+        L.marker([f.lat, f.lng], {
+          icon: L.divIcon({ html:`<div style="width:44px;height:44px;border-radius:50%;background:${f.color};border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 14px ${f.color}60;position:relative;">${f.emoji}<div style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#4ade80;border:2px solid #0b1018;"></div></div>`, className:"", iconSize:[44,44], iconAnchor:[22,44] }),
+        }).bindPopup(`<b>${f.name}</b><br><span style="color:#4ade80;font-size:11px">🟢 Online</span>`).addTo(grp);
+      });
+    }
+    if (myPos) mapRef.current.setView([myPos.lat, myPos.lng], mapRef.current.getZoom());
+  }, [rdy, friends, myEmoji, myPos, isOnline, clusters, blocked]); // eslint-disable-line
+
+  useEffect(() => { if (visible && mapRef.current) setTimeout(() => mapRef.current.invalidateSize(), 80); }, [visible]);
+
+  return (
+    <div style={{position:"relative",width:"100%",height:"100%",background:"#0b1018"}}>
+      <div ref={divRef} style={{width:"100%",height:"100%"}} />
+      {!rdy && <div style={{position:"absolute",inset:0,background:"#0b1018",display:"flex",alignItems:"center",justifyContent:"center"}}><p style={{color:"#3a3a55",fontSize:13}}>Carregando mapa…</p></div>}
+      {!isOnline && rdy && <div style={{position:"absolute",inset:0,background:"rgba(7,7,15,.75)",backdropFilter:"blur(3px)",zIndex:500,pointerEvents:"none",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}><div style={{fontSize:32,marginBottom:10}}>👁️‍🗨️</div><p style={{color:"#3a3a55",fontSize:13,fontWeight:600,fontFamily:"'DM Sans',sans-serif"}}>Offline — invisível no mapa</p></div>}
+    </div>
+  );
+}
+
+// ─── Overlay ──────────────────────────────────────────────────────────────────
+function Overlay({ onClose, children, z=400, scroll=false }) {
+  return (
+    <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,.88)",backdropFilter:"blur(14px)",display:"flex",flexDirection:"column",justifyContent:"flex-end",zIndex:z,animation:"fadeIn .2s ease"}}
+      onClick={e => { if (e.target===e.currentTarget) onClose(); }}>
+      <div style={{background:"#131320",borderRadius:"24px 24px 0 0",border:"1px solid rgba(255,255,255,.07)",animation:"slideUp .3s ease",...(scroll?{maxHeight:"88vh",overflow:"auto"}:{})}}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ─── App ──────────────────────────────────────────────────────────────────────
+function App() {
+  // lang
+  const [lang, setLang] = useState("pt");
+  const t = L[lang];
+
+  // auth
+  const [screen,   setScreen]   = useState("welcome");
+  const [phone,    setPhone]    = useState("");
+  const [smsCd,    setSmsCd]    = useState("");
+  const [codeIn,   setCodeIn]   = useState("");
+  const [profName, setProfName] = useState("");
+  const [myName,   setMyName]   = useState("Você");
+  const [refCode]               = useState(mkCode);
+  const [refBy,    setRefBy]    = useState(null);
+
+  // gps
+  const [myPos, setMyPos] = useState(null);
+
+  // online
+  const [isOnline,   setIsOnline]   = useState(false);
+  const [showOpts,   setShowOpts]   = useState(false);
+  const [onlineSecs, setOnlineSecs] = useState(0);
+  const timerRef = useRef(null);
+
+  // nav
+  const [tab, setTab] = useState("map");
+
+  // profile
+  const [myEmoji,  setMyEmoji]  = useState("😊");
+  const [totalInv, setTotalInv] = useState(7);
+
+  // friends
+  const [friends,    setFriends]    = useState(FRIENDS_INIT);
+  const [agenda,     setAgenda]     = useState(AGENDA_INIT);
+  const [invites,    setInvites]    = useState(INVITES_INIT);
+  const [pendReqs,   setPendReqs]   = useState([]);
+  const [blocked,    setBlocked]    = useState([]);
+  const [fsec,       setFsec]       = useState("turma");
+  const [expandA,    setExpandA]    = useState(null);
+  const [friendMenu, setFriendMenu] = useState(null);  // friend object
+  const [confirmAct, setConfirmAct] = useState(null);  // {friend, action}
+
+  // events
+  const [events,    setEvents]    = useState(EVENTS_INIT);
+  const [myRsvps,   setMyRsvps]   = useState({});
+  const [showNewEv, setShowNewEv] = useState(false);
+  const [evTitle,   setEvTitle]   = useState("");
+  const [evPlace,   setEvPlace]   = useState(null);
+  const [evDate,    setEvDate]    = useState("");
+  const [evTime,    setEvTime]    = useState("");
+  const [evGroup,   setEvGroup]   = useState([]);
+  const [evEmoji,   setEvEmoji]   = useState("🎉");
+  const [plSrch,    setPlSrch]    = useState("");
+
+  // bombando
+  const [clusters]           = useState(CLUSTERS_INIT);
+  const [signals,  setSignals]  = useState({});   // {cid: {fid: "s1"|"s2"|"s3"}}
+  const [mySignals,setMySignals]= useState({});   // {cid: "s1"|"s2"|"s3"}
+  const [photos,   setPhotos]   = useState({});   // {cid: [{id,url,author,ts}]}
+  const [audios,   setAudios]   = useState({});   // {cid: [{id,url,author,ts,secs}]}
+  const [openClusters, setOpenClusters] = useState({});  // {cid: bool}
+  const [photoView,    setPhotoView]    = useState(null); // {cid, idx}
+  const [photoPicker,  setPhotoPicker]  = useState(null); // cid
+  const [audioCid,     setAudioCid]     = useState(null); // cid
+  const [audioStep,    setAudioStep]    = useState("perm"); // perm|idle|rec|done
+  const [audioSecs,    setAudioSecs]    = useState(0);
+  const [audioBlobUrl, setAudioBlobUrl] = useState(null);
+  const mrRef = useRef(null), atRef = useRef(null), chunksRef = useRef([]);
+  const cameraInputRef  = useRef(null);
+  const galleryInputRef = useRef(null);
+
+  // modals
+  const [showInv,       setShowInv]       = useState(false);
+  const [showSettings,  setShowSettings]  = useState(false);
+  const [showDelConf,   setShowDelConf]   = useState(false);
+  const [copiedLink,    setCopiedLink]    = useState(false);
+
+  // ── Computed ──────────────────────────────────────────────────────────────
+  const evValid     = evTitle.trim() !== "" && evPlace !== null && evDate !== "" && evTime !== "";
+  const unlockedN   = getUnlocked(totalInv);
+  const nextM       = nextMilestone(totalInv);
+  const myLink      = `https://turma.app/entrar?ref=${refCode}&de=${encodeURIComponent(myName)}`;
+  const filtPlaces  = PLACES.filter(p => p.name.toLowerCase().includes(plSrch.toLowerCase()) || p.cat.toLowerCase().includes(plSrch.toLowerCase()));
+
+  // Bombando: real clusters + migrated events (deduped)
+  const realClusters = clusters.filter(cl => cl.fids.filter(id => friends.find(f=>f.id===id)?.online).length >= 3);
+  const realFidSet   = new Set(realClusters.flatMap(cl => cl.fids.filter(id => friends.find(f=>f.id===id)?.online)));
+  const evClusters   = events.filter(ev => ev.migrated).filter(ev => {
+    const conf = ev.group.filter(id => { const f=friends.find(f=>f.id===id); return f?.online && (ev.rsvps[id]==="sim" || myRsvps[ev.id]==="sim"); });
+    return conf.filter(id => !realFidSet.has(id)).length >= 3;
+  }).map(ev => ({
+    id:`ev_${ev.id}`, name:ev.place.name, icon:ev.emoji,
+    lat:ev.place.lat??FORTALEZA.lat, lng:ev.place.lng??FORTALEZA.lng,
+    fids:ev.group, fromEvent:true,
+  }));
+  const activeClusters = [...realClusters, ...evClusters];
+  const bombBadge      = activeClusters.length;
+  const SINAIS = [{id:"s1",label:t.s1,color:t.s1c},{id:"s2",label:t.s2,color:t.s2c},{id:"s3",label:t.s3,color:t.s3c}];
+
+  // ── Auto-migrate events ───────────────────────────────────────────────────
+  useEffect(() => {
+    setEvents(prev => prev.map(ev => {
+      if (ev.migrated) return ev;
+      const conf = ev.group.filter(id => { const f=friends.find(f=>f.id===id); return f?.online && (ev.rsvps[id]==="sim" || myRsvps[ev.id]==="sim"); });
+      return conf.length >= 3 ? {...ev, migrated:true} : ev;
+    }));
+  }, [friends, myRsvps]); // eslint-disable-line
+
+  // ── Timer ─────────────────────────────────────────────────────────────────
+  const clearTimer = () => { if (timerRef.current) clearInterval(timerRef.current); setOnlineSecs(0); };
+  const goOnline = secs => {
+    setIsOnline(true); setShowOpts(false); clearTimer(); setOnlineSecs(secs);
+    timerRef.current = setInterval(() => setOnlineSecs(p => { if(p<=1){clearInterval(timerRef.current);setIsOnline(false);return 0;}return p-1; }), 1000);
+    if (navigator.geolocation) navigator.geolocation.watchPosition(p => setMyPos({lat:p.coords.latitude,lng:p.coords.longitude}), ()=>{}, {enableHighAccuracy:true,maximumAge:10000});
+  };
+  const handleToggle     = () => isOnline ? (setIsOnline(false), clearTimer()) : setShowOpts(true);
+  const handleWelcomeCTA = () => { goOnline(3600); setScreen("main"); setTab("map"); };
+  useEffect(() => () => clearInterval(timerRef.current), []);
+
+  // ── Auth ──────────────────────────────────────────────────────────────────
+  const doSendSMS = () => {
+    if (phone.replace(/\D/g,"").length < 10) return;
+    const c = String(Math.floor(100000+Math.random()*900000));
+    setSmsCd(c); setScreen("reg_sms");
+  };
+  const doVerify  = () => { if (codeIn === smsCd) setScreen("reg_gps"); };
+  const reqGPS    = cb => { if (!navigator.geolocation) { cb(); return; } navigator.geolocation.getCurrentPosition(p=>{setMyPos({lat:p.coords.latitude,lng:p.coords.longitude});cb();},()=>cb(),{timeout:8000}); };
+  const doFinish  = () => {
+    if (!profName.trim()) return;
+    setMyName(profName.trim());
+    if (refBy) {
+      const nf = {id:`rf_${Date.now()}`,name:refBy,emoji:"😊",color:"#C084FC",lat:FORTALEZA.lat+(Math.random()-.5)*.02,lng:FORTALEZA.lng+(Math.random()-.5)*.02,online:true,seen:"agora",cid:null};
+      setFriends(p => [...p, nf]);
+    }
+    setScreen("welcome");
+  };
+
+  // ── Friends ───────────────────────────────────────────────────────────────
+  const doSendInvContact = (c, method) => {
+    setInvites(p => [...p, {id:`i_${Date.now()}`,name:c.name,phone:c.phone,sentAt:new Date().toISOString()}]);
+    setAgenda(p => p.filter(x => x.id!==c.id));
+    setTotalInv(n => n+1); setExpandA(null); setFsec("invites");
+    const msg = encodeURIComponent(
+      lang === "en"
+        ? `Join the Turma App, ${myName} is calling you! 👋\n\nSign up: ${myLink}`
+        : `Vem fazer parte do App Turma, ${myName} lhe chama! 👋\n\nCadastre-se: ${myLink}`
+    );
+    if (method === "WhatsApp") {
+      window.open(`https://wa.me/${c.phone.replace(/\D/g,"")}?text=${msg}`, "_blank");
+    } else if (method === "SMS") {
+      const sep = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "&" : "?";
+      window.open(`sms:${c.phone.replace(/\D/g,"")}${sep}body=${msg}`, "_self");
+    } else if (method === "Email") {
+      const subj = encodeURIComponent(lang === "en" ? `Join the Turma App, ${myName} is calling you!` : `Vem fazer parte do App Turma, ${myName} lhe chama!`);
+      window.open(`mailto:?subject=${subj}&body=${msg}`, "_self");
+    }
+  };
+  const doDelInv   = id => setInvites(p => p.filter(i => i.id!==id));
+  const doAccept   = req => { setFriends(p=>[...p,{id:`fr_${Date.now()}`,name:req.name,emoji:"😊",color:"#C084FC",lat:FORTALEZA.lat,lng:FORTALEZA.lng,online:false,seen:"agora",cid:null}]); setPendReqs(p=>p.filter(r=>r.id!==req.id)); };
+  const doReject   = id  => setPendReqs(p => p.filter(r => r.id!==id));
+  const doFriendAct = () => {
+    if (!confirmAct) return;
+    const {friend:f, action:a} = confirmAct;
+    if (a==="delete")  setFriends(p => p.filter(x => x.id!==f.id));
+    if (a==="block")   setBlocked(p => [...p, f.id]);
+    if (a==="unblock") setBlocked(p => p.filter(id => id!==f.id));
+    setConfirmAct(null); setFriendMenu(null);
+  };
+
+  // ── Events ────────────────────────────────────────────────────────────────
+  const doCreateEvent = () => {
+    if (!evValid) return;
+    setEvents(p => [{id:Date.now(),title:evTitle.trim(),place:evPlace,date:evDate,time:evTime,emoji:evEmoji,creator:myName,group:evGroup.length?evGroup:friends.map(f=>f.id),rsvps:{},migrated:false},...p]);
+    setEvTitle(""); setEvPlace(null); setEvDate(""); setEvTime(""); setEvGroup([]); setEvEmoji("🎉"); setPlSrch(""); setShowNewEv(false);
+  };
+
+  // ── Bombando ──────────────────────────────────────────────────────────────
+  const toggleCluster = id => setOpenClusters(p => ({...p, [id]:!p[id]}));
+  const doSignal = (cid, sig) => {
+    setMySignals(p => ({...p, [cid]:sig.id}));
+    const cl = activeClusters.find(c => c.id===cid); if (!cl) return;
+    const sigsSnap = SINAIS; // capture current sinais for setTimeout closure
+    friends.filter(f => cl.fids.includes(f.id) && f.online).forEach(f => {
+      setTimeout(() => {
+        const r = sigsSnap[Math.floor(Math.random()*sigsSnap.length)];
+        setSignals(p => ({...p, [cid]:{...(p[cid]||{}),[f.id]:r.id}}));
+      }, 600+Math.random()*1600);
+    });
+  };
+
+  // ── Photos ────────────────────────────────────────────────────────────────
+  const handlePhotoFile = (e, cid) => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => setPhotos(p => ({...p, [cid]:[...(p[cid]||[]), {id:`ph_${Date.now()}`,url:ev.target.result,author:myName,ts:new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}]}));
+    reader.readAsDataURL(file); e.target.value="";
+  };
+
+  // ── Audio ─────────────────────────────────────────────────────────────────
+  const openAudio = cid => { setAudioCid(cid); setAudioStep("perm"); setAudioSecs(0); setAudioBlobUrl(null); };
+  const reqMic = async () => {
+    try { await navigator.mediaDevices.getUserMedia({audio:true}); setAudioStep("idle"); }
+    catch { alert("Microfone não autorizado."); setAudioCid(null); }
+  };
+  const startRec = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      chunksRef.current = [];
+      const mr = new MediaRecorder(stream);
+      mr.ondataavailable = e => { if(e.data.size>0) chunksRef.current.push(e.data); };
+      mr.onstop = () => { setAudioBlobUrl(URL.createObjectURL(new Blob(chunksRef.current,{type:"audio/webm"}))); setAudioStep("done"); stream.getTracks().forEach(t2=>t2.stop()); };
+      mr.start(); mrRef.current = mr; setAudioStep("rec"); setAudioSecs(0);
+      atRef.current = setInterval(() => setAudioSecs(p => { if(p>=59){stopRec();return 60;}return p+1; }), 1000);
+    } catch { alert("Erro ao iniciar gravação."); }
+  };
+  const stopRec = () => { clearInterval(atRef.current); if(mrRef.current&&mrRef.current.state!=="inactive") mrRef.current.stop(); };
+  const saveAudio = () => {
+    setAudios(p => ({...p, [audioCid]:[...(p[audioCid]||[]), {id:`au_${Date.now()}`,url:audioBlobUrl,secs:audioSecs,author:myName,ts:new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}]}));
+    setAudioCid(null);
+  };
+  const closeAudio = () => { stopRec(); setAudioCid(null); };
+  useEffect(() => () => clearInterval(atRef.current), []);
+
+  // ── Invite helpers ────────────────────────────────────────────────────────
+  const copyLink = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(myLink).catch(()=>{});
+    setCopiedLink(true); setTimeout(()=>setCopiedLink(false), 2500);
+  };
+  const simulateLink = () => { setShowInv(false); setRefBy(myName); setScreen("reg_phone"); };
+
+  // Build invite message — personalized with sender's name
+  const inviteMsg = (senderName, link) =>
+    `Vem fazer parte do App Turma, ${senderName} lhe chama! 👋\n\nBaixe e cadastre-se pelo link:\n${link}`;
+  const inviteMsgEn = (senderName, link) =>
+    `Join the Turma App, ${senderName} is calling you! 👋\n\nSign up using the link:\n${link}`;
+  const getMsg = () => lang === "en" ? inviteMsgEn(myName, myLink) : inviteMsg(myName, myLink);
+
+  const sendWhatsApp = () => {
+    const msg = encodeURIComponent(getMsg());
+    window.open(`https://wa.me/?text=${msg}`, "_blank");
+    setTotalInv(n => n+1); setShowInv(false);
+  };
+
+  const sendSMS = () => {
+    const msg = encodeURIComponent(getMsg());
+    // iOS uses &body=, Android uses ?body=
+    const ua = navigator.userAgent || "";
+    const sep = /iPhone|iPad|iPod/.test(ua) ? "&" : "?";
+    window.open(`sms:${sep}body=${msg}`, "_self");
+    setTotalInv(n => n+1); setShowInv(false);
+  };
+
+  const sendEmail = () => {
+    const subject = encodeURIComponent(
+      lang === "en"
+        ? `Join the Turma App, ${myName} is calling you!`
+        : `Vem fazer parte do App Turma, ${myName} lhe chama!`
+    );
+    const body = encodeURIComponent(getMsg());
+    window.open(`mailto:?subject=${subject}&body=${body}`, "_self");
+    setTotalInv(n => n+1); setShowInv(false);
+  };
+
+  // ── Delete account ────────────────────────────────────────────────────────
+  const deleteAccount = () => { setFriends([]); setInvites([]); setMyName("Você"); setMyEmoji("😊"); setTotalInv(0); setMyPos(null); setIsOnline(false); clearTimer(); setShowDelConf(false); setShowSettings(false); setScreen("welcome"); };
+
+  // ─────────────────────────────────────────────────────────────────────────
+  return (
+    <div style={{minHeight:"100vh",background:"#060610",display:"flex",justifyContent:"center",alignItems:"center",padding:12,fontFamily:"'DM Sans',sans-serif"}}>
+      <style>{CSS}</style>
+      {/* hidden file inputs for photos */}
+      <input ref={cameraInputRef}  type="file" accept="image/*" capture="environment" onChange={e=>handlePhotoFile(e,photoPicker)} style={{display:"none"}} />
+      <input ref={galleryInputRef} type="file" accept="image/*"                       onChange={e=>handlePhotoFile(e,photoPicker)} style={{display:"none"}} />
+
+      <div style={{width:"100%",maxWidth:390,background:"#0f0f1a",borderRadius:32,overflow:"hidden",height:"88vh",maxHeight:820,display:"flex",flexDirection:"column",boxShadow:"0 40px 80px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)",position:"relative"}}>
+
+        {/* WELCOME */}
+        {screen==="welcome" && (
+          <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px 28px",animation:"fadeIn .5s ease",background:"radial-gradient(ellipse at 50% 28%,rgba(74,222,128,.06) 0%,transparent 65%)"}}>
+            <div style={{marginBottom:40,textAlign:"center"}}>
+              <div style={{fontSize:60,lineHeight:1,marginBottom:14,animation:"spark 2.2s infinite"}}>⬡</div>
+              <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:56,fontWeight:800,color:"#fff",letterSpacing:-2.5,lineHeight:1}}>t<span style={{color:"#4ade80"}}>u</span>rma</h1>
+              <p style={{color:"#25253a",fontSize:12,marginTop:6}}>Fortaleza, CE</p>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.07)",borderRadius:30,padding:"14px 32px",marginBottom:38}}>
+              <div style={{width:12,height:12,borderRadius:"50%",background:"#151525",border:"2px solid #252535"}}/>
+              <span style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:700,color:"#252540",letterSpacing:3.5}}>{t.offline}</span>
+            </div>
+            <button onClick={handleWelcomeCTA} style={{...V.pg,width:"auto",fontSize:18,padding:"17px 58px",borderRadius:24,boxShadow:"0 14px 44px rgba(74,222,128,.32)",animation:"glowG 3s infinite"}}>{t.goOnline}</button>
+            <p style={{marginTop:12,color:"#4ade80",fontSize:12,fontWeight:600,opacity:.8}}>{t.tagline}</p>
+            <button onClick={()=>setScreen("reg_phone")} style={{position:"absolute",bottom:28,background:"none",border:"none",color:"#252540",fontSize:11,cursor:"pointer",fontWeight:600,textDecoration:"underline"}}>{t.firstTime}</button>
+          </div>
+        )}
+
+        {/* REG PHONE */}
+        {screen==="reg_phone" && (
+          <div style={{flex:1,display:"flex",flexDirection:"column",padding:28,justifyContent:"center",gap:20,animation:"fadeIn .4s ease"}}>
+            <button onClick={()=>setScreen("welcome")} style={{background:"none",border:"none",color:"#3a3a55",fontSize:12,cursor:"pointer",textAlign:"left"}}>{t.back}</button>
+            {refBy && <div style={{background:"rgba(74,222,128,.08)",border:"1px solid rgba(74,222,128,.2)",borderRadius:12,padding:"11px 14px"}}><p style={{color:"#4ade80",fontSize:12,fontWeight:600}}>🔗 {t.refBannerPre} {refBy}</p><p style={{color:"#555",fontSize:11,marginTop:3}}>{t.refBannerSuf} {refBy}.</p></div>}
+            <div>
+              <p style={{fontSize:10,color:"#4ade80",fontWeight:700,letterSpacing:1.2,marginBottom:8}}>{t.newCadTitle}</p>
+              <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:26,color:"#fff",fontWeight:800,lineHeight:1.3,whiteSpace:"pre-line"}}>{t.phoneTitle}</h2>
+              <p style={{color:"#3a3a55",fontSize:12,marginTop:8,lineHeight:1.7}}>{t.phoneNote}</p>
+            </div>
+            <div>
+              <span style={V.lbl}>{t.phoneLbl}</span>
+              <div style={{display:"flex",gap:8}}>
+                <div style={{...V.inp,width:52,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",padding:0,fontSize:22}}>🇧🇷</div>
+                <input value={phone} onChange={e=>setPhone(fmtPhone(e.target.value))} placeholder="(85) 99999-9999" style={{...V.inp,flex:1}} maxLength={15}/>
+              </div>
+            </div>
+            <button onClick={doSendSMS} style={{...V.pg,opacity:phone.replace(/\D/g,"").length>=10?1:.35}}>{t.sendSms}</button>
+          </div>
+        )}
+
+        {/* REG SMS */}
+        {screen==="reg_sms" && (
+          <div style={{flex:1,display:"flex",flexDirection:"column",padding:28,justifyContent:"center",gap:20,animation:"fadeIn .4s ease"}}>
+            <button onClick={()=>setScreen("reg_phone")} style={{background:"none",border:"none",color:"#3a3a55",fontSize:12,cursor:"pointer",textAlign:"left"}}>{t.back}</button>
+            <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:24,color:"#fff",fontWeight:800}}>{t.smsTitle}</h2>
+            <div style={{background:"rgba(74,222,128,.07)",border:"1px solid rgba(74,222,128,.2)",borderRadius:14,padding:"14px 16px",display:"flex",gap:12,alignItems:"center"}}>
+              <span style={{fontSize:28}}>💬</span>
+              <div><p style={{color:"#4ade80",fontSize:10,fontWeight:700,marginBottom:4}}>{t.smsSim}</p><p style={{color:"#888",fontSize:13}}>{t.smsCode} <b style={{color:"#fff",letterSpacing:5,fontSize:20}}>{smsCd}</b></p></div>
+            </div>
+            <div>
+              <span style={V.lbl}>{t.smsLbl}</span>
+              <input value={codeIn} onChange={e=>setCodeIn(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000" maxLength={6} style={{...V.inp,letterSpacing:12,fontSize:26,textAlign:"center",fontWeight:700}}/>
+            </div>
+            <button onClick={doVerify} style={{...V.pg,opacity:codeIn.length===6?1:.35}}>{t.smsConfirm}</button>
+          </div>
+        )}
+
+        {/* REG GPS */}
+        {screen==="reg_gps" && (
+          <div style={{flex:1,display:"flex",flexDirection:"column",padding:28,justifyContent:"center",gap:22,alignItems:"center",animation:"fadeIn .4s ease"}}>
+            <div style={{width:90,height:90,borderRadius:28,background:"rgba(74,222,128,.1)",border:"1px solid rgba(74,222,128,.2)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:46}}>📍</div>
+            <div style={{textAlign:"center"}}><h2 style={{fontFamily:"'Syne',sans-serif",fontSize:24,color:"#fff",fontWeight:800,marginBottom:10}}>{t.gpsTitle}</h2><p style={{color:"#3a3a55",fontSize:13,lineHeight:1.8}}>{t.gpsNote}</p></div>
+            <button onClick={()=>reqGPS(()=>setScreen("reg_profile"))} style={{...V.pg,padding:"14px 48px",width:"auto",borderRadius:20}}>{t.gpsAllow}</button>
+            <button onClick={()=>setScreen("reg_profile")} style={{background:"none",border:"none",color:"#252540",fontSize:11,cursor:"pointer",textDecoration:"underline"}}>{t.gpsSkip}</button>
+          </div>
+        )}
+
+        {/* REG PROFILE */}
+        {screen==="reg_profile" && (
+          <div style={{flex:1,display:"flex",flexDirection:"column",padding:28,justifyContent:"center",gap:22,animation:"fadeIn .4s ease"}}>
+            <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:24,color:"#fff",fontWeight:800}}>{t.profileSetup}</h2>
+            <div style={{display:"flex",justifyContent:"center"}}><div style={{width:90,height:90,borderRadius:"50%",background:"linear-gradient(135deg,#3b82f6,#1d4ed8)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:48,border:"3px solid rgba(255,255,255,.12)"}}>😊</div></div>
+            <div><span style={V.lbl}>{t.nameLbl}</span><input value={profName} onChange={e=>setProfName(e.target.value)} placeholder={t.namePlaceholder} style={V.inp}/></div>
+            <button onClick={doFinish} style={{...V.pg,opacity:profName.trim()?1:.35}}>{t.createAcc}</button>
+          </div>
+        )}
+
+        {/* MAIN */}
+        {screen==="main" && (<>
+          {/* Header */}
+          <div style={{padding:"14px 18px 11px",background:"linear-gradient(180deg,#131320,#0f0f1a)",borderBottom:"1px solid rgba(255,255,255,.05)",flexShrink:0}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800,color:"#fff",letterSpacing:-1}}>t<span style={{color:"#4ade80"}}>u</span>rma</h1>
+              <button onClick={handleToggle} style={{display:"flex",alignItems:"center",gap:7,background:isOnline?"rgba(74,222,128,.1)":"rgba(255,255,255,.04)",border:`1.5px solid ${isOnline?"rgba(74,222,128,.4)":"rgba(255,255,255,.08)"}`,borderRadius:20,padding:"7px 13px",cursor:"pointer",animation:isOnline?"glowG 3s infinite":"none"}}>
+                <div style={{width:7,height:7,borderRadius:"50%",background:isOnline?"#4ade80":"#2a2a40",boxShadow:isOnline?"0 0 7px #4ade80":"none",transition:"all .3s"}}/>
+                <span style={{fontSize:10,fontWeight:700,color:isOnline?"#4ade80":"#383852",minWidth:38,textAlign:"center"}}>{isOnline?(onlineSecs>0?fmtSecs(onlineSecs):t.online):t.offline}</span>
+              </button>
+            </div>
+          </div>
+
+          <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column",position:"relative"}}>
+
+            {/* MAP */}
+            <div style={{position:"absolute",inset:0,display:tab==="map"?"block":"none"}}>
+              <MapView friends={friends} myEmoji={myEmoji} myPos={myPos} isOnline={isOnline} clusters={clusters} visible={tab==="map"} blocked={blocked}/>
+            </div>
+
+            {/* AMIGOS */}
+            {tab==="amigos" && (
+              <div style={{flex:1,overflow:"auto",padding:14,animation:"fadeIn .3s ease"}}>
+                {/* Pending */}
+                {pendReqs.length>0 && (
+                  <div style={{marginBottom:12}}>
+                    <span style={{...V.lbl,color:"#fbbf24",marginBottom:8}}>{t.pendingTitle}</span>
+                    {pendReqs.map(r=>(
+                      <div key={r.id} style={{...V.card,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,marginBottom:8,border:"1px solid rgba(251,191,36,.2)"}}>
+                        <div style={{width:40,height:40,borderRadius:"50%",background:"rgba(251,191,36,.15)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>🤝</div>
+                        <div style={{flex:1}}><p style={{color:"#e5e5e5",fontSize:13,fontWeight:600}}>{r.name}</p><p style={{color:"#555",fontSize:11,marginTop:1}}>{t.reqNote}</p></div>
+                        <button onClick={()=>doAccept(r)} style={{background:"rgba(74,222,128,.12)",border:"1px solid rgba(74,222,128,.28)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#4ade80",fontSize:11,fontWeight:700}}>{t.accept}</button>
+                        <button onClick={()=>doReject(r.id)} style={{background:"rgba(248,113,113,.08)",border:"1px solid rgba(248,113,113,.2)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#f87171",fontSize:11,fontWeight:700}}>{t.reject}</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Tabs */}
+                <div style={{display:"flex",marginBottom:14,background:"rgba(255,255,255,.04)",borderRadius:12,padding:3,border:"1px solid rgba(255,255,255,.06)"}}>
+                  {[[  "turma",t.turmaTab,friends.length],["invites",t.invitesTab,invites.length],["agenda",t.agendaTab,agenda.length]].map(([k,l,b])=>(
+                    <button key={k} onClick={()=>setFsec(k)} style={{flex:1,padding:"8px 0",background:fsec===k?"rgba(74,222,128,.14)":"none",border:fsec===k?"1px solid rgba(74,222,128,.3)":"1px solid transparent",borderRadius:9,cursor:"pointer",color:fsec===k?"#4ade80":"#383852",fontSize:11,fontWeight:700}}>
+                      {l} <span style={{opacity:.6,fontSize:10}}>{b}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Turma */}
+                {fsec==="turma" && <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                  {friends.length===0 && <p style={{color:"#3a3a55",textAlign:"center",marginTop:28,fontSize:13}}>{t.noFriends}</p>}
+                  {friends.map(f=>{
+                    const isBlocked=blocked.includes(f.id);
+                    return(
+                      <div key={f.id} style={{...V.card,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,opacity:isBlocked?.65:1}}>
+                        <div style={{position:"relative"}}>
+                          <div style={{width:46,height:46,borderRadius:"50%",background:f.online&&!isBlocked?f.color:"#1a1a28",display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,boxShadow:f.online&&!isBlocked?`0 0 16px ${f.color}50`:"none"}}>{f.emoji}</div>
+                          <div style={{position:"absolute",bottom:1,right:1,width:12,height:12,borderRadius:"50%",background:f.online&&!isBlocked?"#4ade80":"#252535",border:"2px solid #0f0f1a"}}/>
+                        </div>
+                        <div style={{flex:1}}>
+                          <p style={{color:"#e5e5e5",fontSize:13,fontWeight:600}}>{f.name}</p>
+                          <p style={{color:"#383852",fontSize:11,marginTop:2}}>{isBlocked?<span style={{color:"#a78bfa"}}>{t.blocked}</span>:f.online?t.onlineNow:`${t.seenAgo} ${f.seen}`}</p>
+                        </div>
+                        <button onClick={()=>setFriendMenu(f)} style={{background:"none",border:"1px solid rgba(255,255,255,.07)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#3a3a55",fontSize:12}}>{t.menuDots}</button>
+                      </div>
+                    );
+                  })}
+                </div>}
+
+                {/* Convites */}
+                {fsec==="invites" && <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                  {invites.length===0 && <p style={{color:"#3a3a55",textAlign:"center",marginTop:28,fontSize:13}}>{t.noInvites}</p>}
+                  {invites.map(inv=>{const exp=isExp(inv.sentAt),dl=daysLeft(inv.sentAt);return(
+                    <div key={inv.id} style={{...V.card,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,opacity:exp?.7:1}}>
+                      <div style={{width:42,height:42,borderRadius:"50%",background:exp?"rgba(255,255,255,.04)":"rgba(74,222,128,.08)",border:`1.5px solid ${exp?"rgba(255,255,255,.07)":"rgba(74,222,128,.18)"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>{exp?"⏰":"📨"}</div>
+                      <div style={{flex:1}}><p style={{color:"#e5e5e5",fontSize:13,fontWeight:600}}>{inv.name}</p><p style={{color:"#383852",fontSize:11}}>{inv.phone}</p>
+                        {exp?<span style={{fontSize:9,fontWeight:700,color:"#f87171",letterSpacing:.8}}>{t.expired}</span>:<span style={{fontSize:9,fontWeight:700,color:"#fbbf24",letterSpacing:.8}}>{dl}{t.daysLeft}</span>}
+                      </div>
+                      <button onClick={()=>doDelInv(inv.id)} style={{background:"rgba(248,113,113,.08)",border:"1px solid rgba(248,113,113,.18)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#f87171",fontSize:11,fontWeight:700}}>✕</button>
+                    </div>
+                  );})}
+                </div>}
+
+                {/* Agenda */}
+                {fsec==="agenda" && <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                  <span style={{...V.lbl,marginBottom:6}}>{t.contactsNotIn}</span>
+                  {agenda.length===0 && <p style={{color:"#3a3a55",textAlign:"center",marginTop:20,fontSize:13}}>{t.allInTurma}</p>}
+                  {agenda.map(c=>(
+                    <div key={c.id}>
+                      <div style={{...V.card,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,borderRadius:expandA===c.id?"16px 16px 0 0":16}}>
+                        <div style={{width:44,height:44,borderRadius:"50%",background:`${c.color}1a`,border:`1.5px solid ${c.color}35`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:c.color}}>{c.initials}</div>
+                        <div style={{flex:1}}><p style={{color:"#e5e5e5",fontSize:13,fontWeight:600}}>{c.name}</p><p style={{color:"#383852",fontSize:11}}>{c.phone}</p></div>
+                        <button onClick={()=>setExpandA(expandA===c.id?null:c.id)} style={{background:"rgba(74,222,128,.09)",border:"1px solid rgba(74,222,128,.22)",borderRadius:9,padding:"6px 12px",cursor:"pointer",color:"#4ade80",fontSize:11,fontWeight:700}}>{expandA===c.id?t.closeBtn:t.inviteBtn}</button>
+                      </div>
+                      {expandA===c.id && (
+                        <div style={{background:"rgba(74,222,128,.04)",border:"1px solid rgba(74,222,128,.12)",borderRadius:"0 0 14px 14px",marginTop:-1,padding:"12px 14px",animation:"slideUp .2s ease"}}>
+                          <span style={{...V.lbl,color:"#4ade80"}}>{t.sendVia}</span>
+                          <div style={{display:"flex",gap:7}}>
+                            {[["WhatsApp","💬","#25d366"],["SMS","📱","#4ade80"],["Email","📧","#60a5fa"]].map(([m,ic,cl])=>(
+                              <button key={m} onClick={()=>doSendInvContact(c,m)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:5,padding:"11px 0",background:`${cl}0e`,border:`1px solid ${cl}28`,borderRadius:11,cursor:"pointer"}}>
+                                <span style={{fontSize:20}}>{ic}</span><span style={{fontSize:10,color:cl,fontWeight:700}}>{m}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>}
+              </div>
+            )}
+
+            {/* CHAMADOS */}
+            {tab==="events" && (
+              <div style={{flex:1,overflow:"auto",padding:14,animation:"fadeIn .3s ease"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+                  <span style={V.lbl}>{t.eventsTitle} — {events.length}</span>
+                  <button onClick={()=>setShowNewEv(true)} style={{...V.pg,width:"auto",padding:"7px 15px",fontSize:12,borderRadius:10}}>{t.newEvent}</button>
+                </div>
+                {events.map(ev=>{const mine=myRsvps[ev.id];return(
+                  <div key={ev.id} style={{...V.card,padding:16,marginBottom:10,border:ev.migrated?"1px solid rgba(249,115,22,.3)":"1px solid rgba(255,255,255,.07)"}}>
+                    <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
+                      <div style={{width:50,height:50,borderRadius:14,background:"rgba(255,255,255,.05)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,flexShrink:0}}>{ev.emoji}</div>
+                      <div style={{flex:1}}>
+                        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+                          <p style={{color:"#f0f0f0",fontSize:14,fontWeight:700}}>{ev.title}</p>
+                          {ev.migrated && <span style={{background:"rgba(249,115,22,.15)",border:"1px solid rgba(249,115,22,.3)",borderRadius:6,padding:"1px 6px",fontSize:9,color:"#f97316",fontWeight:700}}>🔥</span>}
+                        </div>
+                        <p style={{color:"#4ade80",fontSize:11,fontWeight:600}}>📍 {ev.place.name}</p>
+                        <p style={{color:"#383852",fontSize:10,marginTop:3}}>{fmtDate(ev.date)} às {ev.time}</p>
+                      </div>
+                    </div>
+                    <div style={{display:"flex",gap:6,marginTop:12,paddingTop:12,borderTop:"1px solid rgba(255,255,255,.05)"}}>
+                      {[["sim","✅","#4ade80"],["talvez","🤔","#fbbf24"],["não","❌","#f87171"]].map(([tp,ic,cl])=>(
+                        <div key={tp} style={{flex:1,background:"rgba(255,255,255,.04)",borderRadius:10,padding:"7px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+                          <span style={{fontSize:14}}>{ic}</span><span style={{fontSize:13,fontWeight:700,color:cl}}>{rsvpN(ev,tp,myRsvps)}</span>
+                        </div>
+                      ))}
+                      <div style={{flex:1,background:"rgba(255,255,255,.04)",borderRadius:10,padding:"7px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+                        <span style={{fontSize:14}}>⏳</span><span style={{fontSize:13,fontWeight:700,color:"#383852"}}>{ev.group.filter(id=>!ev.rsvps[id]).length}</span>
+                      </div>
+                    </div>
+                    {ev.migrated ? (
+                      <button onClick={()=>setTab("bombando")} style={{width:"100%",marginTop:10,padding:"9px",background:"rgba(249,115,22,.1)",border:"1px solid rgba(249,115,22,.25)",borderRadius:10,cursor:"pointer",color:"#f97316",fontSize:12,fontWeight:700}}>{t.seeBombando}</button>
+                    ) : !mine ? (
+                      <div style={{display:"flex",gap:6,marginTop:10}}>
+                        {[["sim",t.going],["talvez",t.maybe],["não",t.notGoing]].map(([tp,lb])=>(
+                          <button key={tp} onClick={()=>setMyRsvps(r=>({...r,[ev.id]:tp}))} style={{flex:1,padding:"8px 0",background:"rgba(255,255,255,.04)",border:"1px solid rgba(255,255,255,.07)",borderRadius:10,cursor:"pointer",color:"#888",fontSize:11,fontWeight:600}}>{lb}</button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{marginTop:10,padding:"8px 13px",background:mine==="sim"?"rgba(74,222,128,.08)":mine==="talvez"?"rgba(251,191,36,.08)":"rgba(248,113,113,.08)",borderRadius:10,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                        <span style={{fontSize:12,fontWeight:600,color:mine==="sim"?"#4ade80":mine==="talvez"?"#fbbf24":"#f87171"}}>{mine==="sim"?t.confirmed:mine==="talvez"?t.maybeLbl:t.declined}</span>
+                        <button onClick={()=>setMyRsvps(r=>{const n={...r};delete n[ev.id];return n;})} style={{background:"none",border:"none",color:"#383852",fontSize:10,cursor:"pointer"}}>{t.change}</button>
+                      </div>
+                    )}
+                  </div>
+                );})}
+              </div>
+            )}
+
+            {/* BOMBANDO */}
+            {tab==="bombando" && (
+              <div style={{flex:1,overflow:"auto",padding:14,animation:"fadeIn .3s ease"}}>
+                <span style={V.lbl}>{t.bombandoTitle}</span>
+                {activeClusters.length===0 && (
+                  <div style={{textAlign:"center",padding:"40px 0"}}>
+                    <p style={{fontSize:38}}>👀</p>
+                    <p style={{color:"#3a3a55",fontSize:13,marginTop:12}}>{t.noBombando}</p>
+                    <p style={{color:"#22223a",fontSize:11,marginTop:4}}>{t.noBombandoHint}</p>
+                  </div>
+                )}
+                {activeClusters.map(cl=>{
+                  const onFrds   = friends.filter(f=>cl.fids.includes(f.id)&&f.online);
+                  const isOpen   = !!openClusters[cl.id];
+                  const clPhotos = photos[cl.id]||[];
+                  const clAudios = audios[cl.id]||[];
+                  const mySig    = SINAIS.find(s=>s.id===mySignals[cl.id]);
+                  return(
+                    <div key={cl.id} style={{...V.card,marginBottom:12,overflow:"hidden",border:"1px solid rgba(249,115,22,.2)"}}>
+                      {/* Collapsed header */}
+                      <div onClick={()=>toggleCluster(cl.id)} style={{padding:"14px 16px",background:"rgba(249,115,22,.07)",cursor:"pointer",display:"flex",alignItems:"center",gap:12}}>
+                        <span style={{fontSize:24,animation:"fire 2s infinite"}}>{cl.icon}</span>
+                        <div style={{flex:1}}>
+                          {cl.fromEvent && <p style={{fontSize:9,color:"#fbbf24",fontWeight:700,letterSpacing:.8,marginBottom:1}}>{t.fromEvent}</p>}
+                          <p style={{color:"#fff",fontSize:14,fontWeight:700}}>{cl.name}</p>
+                          <p style={{color:"#f97316",fontSize:10,marginTop:2}}>🔥 {onFrds.length} {t.togetherLbl} · {isOpen?t.tapClose:t.tapDetails}</p>
+                        </div>
+                        <div style={{display:"flex",marginRight:4}}>
+                          {onFrds.slice(0,4).map((f,i)=>(
+                            <div key={f.id} style={{width:26,height:26,borderRadius:"50%",background:f.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,border:"2px solid #0f0f1a",marginLeft:i>0?-7:0}}>{f.emoji}</div>
+                          ))}
+                        </div>
+                        <span style={{color:"#f97316",fontSize:13,transition:"transform .2s",transform:isOpen?"rotate(180deg)":"none"}}>▾</span>
+                      </div>
+
+                      {isOpen && (
+                        <div style={{animation:"fadeIn .2s ease"}}>
+                          {/* Signal board */}
+                          <div style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,.05)"}}>
+                            <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                              {onFrds.map(f=>{const sig=SINAIS.find(s=>s.id===signals[cl.id]?.[f.id]);return(
+                                <div key={f.id} style={{display:"flex",alignItems:"center",gap:10,background:"rgba(255,255,255,.04)",borderRadius:10,padding:"8px 12px"}}>
+                                  <div style={{width:28,height:28,borderRadius:"50%",background:f.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>{f.emoji}</div>
+                                  <p style={{color:"#bbb",fontSize:12,fontWeight:600,flex:1}}>{f.name.split(" ")[0]}</p>
+                                  {sig?<div style={{display:"flex",alignItems:"center",gap:4,background:`${sig.color}14`,border:`1px solid ${sig.color}30`,borderRadius:20,padding:"3px 10px",animation:"popIn .3s ease"}}><span style={{fontSize:12}}>{sig.label.split(" ")[0]}</span><span style={{fontSize:10,fontWeight:700,color:sig.color}}>{sig.label.split(" ").slice(1).join(" ")}</span></div>:<span style={{color:"#383852",fontSize:10,fontStyle:"italic"}}>—</span>}
+                                </div>
+                              );})}
+                              {/* Me row */}
+                              <div style={{display:"flex",alignItems:"center",gap:10,background:mySig?`${mySig.color}0d`:"rgba(59,130,246,.05)",borderRadius:10,padding:"8px 12px",border:`1px solid ${mySig?`${mySig.color}22`:"rgba(59,130,246,.15)"}`}}>
+                                <div style={{width:28,height:28,borderRadius:"50%",background:"linear-gradient(135deg,#3b82f6,#1d4ed8)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>{myEmoji}</div>
+                                <p style={{color:"#60a5fa",fontSize:12,fontWeight:700,flex:1}}>Você</p>
+                                {mySig?<div style={{display:"flex",alignItems:"center",gap:4,background:`${mySig.color}14`,border:`1px solid ${mySig.color}30`,borderRadius:20,padding:"3px 10px"}}><span style={{fontSize:12}}>{mySig.label.split(" ")[0]}</span><span style={{fontSize:10,fontWeight:700,color:mySig.color}}>{mySig.label.split(" ").slice(1).join(" ")}</span></div>:<span style={{color:"#3a3a55",fontSize:10}}>→</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Signal buttons */}
+                          <div style={{padding:"0 16px 12px"}}>
+                            <span style={{...V.lbl,marginBottom:10}}>{t.signalTitle}</span>
+                            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:7}}>
+                              {SINAIS.map(s=>{const sel=mySignals[cl.id]===s.id;return(
+                                <button key={s.id} onClick={()=>doSignal(cl.id,s)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"11px 6px",background:sel?`${s.color}18`:`${s.color}07`,border:`1.5px solid ${sel?s.color:`${s.color}22`}`,borderRadius:13,cursor:"pointer",boxShadow:sel?`0 0 12px ${s.color}22`:"none"}}>
+                                  <span style={{fontSize:22}}>{s.label.split(" ")[0]}</span>
+                                  <span style={{fontSize:9.5,fontWeight:700,color:sel?"#fff":s.color,textAlign:"center",lineHeight:1.2}}>{s.label.split(" ").slice(1).join(" ")}</span>
+                                </button>
+                              );})}
+                            </div>
+                          </div>
+
+                          {/* Media */}
+                          <div style={{padding:"0 16px 16px",borderTop:"1px solid rgba(255,255,255,.05)",paddingTop:12}}>
+                            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                              <span style={V.lbl}>{t.mediaTitle} {(clPhotos.length+clAudios.length)>0?`— ${clPhotos.length+clAudios.length}`:""}</span>
+                              <div style={{display:"flex",gap:7}}>
+                                <button onClick={()=>{setPhotoPicker(cl.id);}} style={{background:"rgba(74,222,128,.09)",border:"1px solid rgba(74,222,128,.22)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#4ade80",fontSize:11,fontWeight:700}} >{t.addPhoto}</button>
+                                <button onClick={()=>openAudio(cl.id)} style={{background:"rgba(96,165,250,.09)",border:"1px solid rgba(96,165,250,.22)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#60a5fa",fontSize:11,fontWeight:700}}>{t.addAudio}</button>
+                              </div>
+                            </div>
+                            {clAudios.length>0 && <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:10}}>
+                              {clAudios.map(a=>(
+                                <div key={a.id} style={{background:"rgba(96,165,250,.06)",border:"1px solid rgba(96,165,250,.15)",borderRadius:12,padding:"10px 13px"}}>
+                                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><p style={{color:"#60a5fa",fontSize:11,fontWeight:600}}>{a.author} · {a.ts}</p><span style={{color:"#383852",fontSize:10}}>{a.secs}s</span></div>
+                                  <audio src={a.url} controls style={{width:"100%",height:30}}/>
+                                </div>
+                              ))}
+                            </div>}
+                            {clPhotos.length===0&&clAudios.length===0 && <div style={{background:"rgba(255,255,255,.02)",borderRadius:12,border:"1px dashed rgba(255,255,255,.07)",padding:"18px 0",textAlign:"center"}}><p style={{fontSize:22,marginBottom:5}}>📸 🎙️</p><p style={{color:"#383852",fontSize:11}}>{t.noMedia}</p></div>}
+                            {clPhotos.length>0 && <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:5}}>
+                              {clPhotos.map((ph,idx)=>(
+                                <div key={ph.id} onClick={()=>setPhotoView({cid:cl.id,idx})} style={{aspectRatio:"1",borderRadius:10,overflow:"hidden",cursor:"pointer",position:"relative",animation:"popIn .3s ease"}}>
+                                  <img src={ph.url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                                  <div style={{position:"absolute",bottom:0,left:0,right:0,background:"linear-gradient(transparent,rgba(0,0,0,.7))",padding:"4px 5px"}}><p style={{color:"#fff",fontSize:8,fontWeight:600}}>{ph.author}</p></div>
+                                </div>
+                              ))}
+                            </div>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* PERFIL */}
+            {tab==="profile" && (
+              <div style={{flex:1,overflow:"auto",padding:14,display:"flex",flexDirection:"column",gap:10,animation:"fadeIn .3s ease"}}>
+                <div style={{...V.card,padding:18,display:"flex",gap:14,alignItems:"center"}}>
+                  <div style={{width:70,height:70,borderRadius:"50%",background:"linear-gradient(135deg,#3b82f6,#1d4ed8)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:38,border:"3px solid rgba(255,255,255,.12)",boxShadow:"0 0 28px rgba(59,130,246,.3)",flexShrink:0}}>{myEmoji}</div>
+                  <div style={{flex:1}}>
+                    <p style={{color:"#f0f0f0",fontSize:17,fontWeight:700}}>{myName}</p>
+                    <p style={{color:"#4ade80",fontSize:11,marginTop:3}}>📱 {phone||"+55 (85) ·····-····"}</p>
+                    <p style={{color:"#383852",fontSize:10,marginTop:2}}>{myPos?t.gpsActive:t.gpsOff} · {friends.length} {lang==="pt"?"amigos":"friends"}</p>
+                  </div>
+                </div>
+
+                {/* Emoji unlock — sem botão extra no header */}
+                <div style={{...V.card,padding:16}}>
+                  <div style={{marginBottom:12}}>
+                    <p style={{color:"#e5e5e5",fontSize:13,fontWeight:700}}>{t.avatarTitle}</p>
+                    <p style={{color:"#383852",fontSize:10,marginTop:2}}>{unlockedN}{t.unlockedOf} {totalInv} {lang==="pt"?"convites":"invites"}</p>
+                  </div>
+                  {nextM && <div style={{marginBottom:14}}>
+                    <div style={{display:"flex",justifyContent:"space-between",fontSize:9,color:"#3a3a55",marginBottom:5}}>
+                      <span>{totalInv} {lang==="pt"?"enviados":"sent"}</span>
+                      <span>{t.nextAt.replace("{m}",nextM).replace("{n}",nextM-totalInv)}</span>
+                    </div>
+                    <div style={{height:5,background:"rgba(255,255,255,.06)",borderRadius:3}}>
+                      <div style={{height:"100%",width:`${Math.min(100,(totalInv/nextM)*100)}%`,background:"linear-gradient(90deg,#4ade80,#22c55e)",borderRadius:3,transition:"width .6s"}}/>
+                    </div>
+                  </div>}
+                  <div style={{display:"flex",flexWrap:"wrap",gap:7}}>
+                    {ALL_EMOJIS.map((e,i)=>{const ok=i<unlockedN,sel=myEmoji===e;return(
+                      <button key={i} onClick={()=>ok&&setMyEmoji(e)} style={{width:44,height:44,borderRadius:11,background:sel?"rgba(74,222,128,.18)":ok?"rgba(255,255,255,.05)":"rgba(255,255,255,.02)",border:sel?"2px solid #4ade80":ok?"1px solid rgba(255,255,255,.08)":"1px dashed rgba(255,255,255,.04)",fontSize:ok?22:16,cursor:ok?"pointer":"default",filter:ok?"none":"grayscale(1) opacity(.16)",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:sel?"0 0 14px rgba(74,222,128,.35)":"none",transition:"all .2s",position:"relative"}}>
+                        {ok?e:"🔒"}{sel&&<div style={{position:"absolute",bottom:1,right:1,width:9,height:9,borderRadius:"50%",background:"#4ade80",border:"1.5px solid #0f0f1a"}}/>}
+                      </button>
+                    );})}
+                  </div>
+                </div>
+
+                <button onClick={()=>setShowInv(true)} style={V.pg}>{t.inviteBtn2}</button>
+                <button onClick={()=>setShowSettings(true)} style={{...V.gg,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>{t.settingsBtn}</button>
+                <button onClick={()=>{setIsOnline(false);clearTimer();setScreen("welcome");}} style={V.gg}>{t.goOffline}</button>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom nav */}
+          <div style={{display:"flex",borderTop:"1px solid rgba(255,255,255,.05)",background:"#0d0d1a",flexShrink:0}}>
+            {[{id:"map",icon:"🗺️",lbl:t.navMap},{id:"amigos",icon:"👥",lbl:t.navFriends,badge:pendReqs.length},{id:"events",icon:"📅",lbl:t.navEvents},{id:"bombando",icon:"🔥",lbl:t.navBombando,badge:bombBadge},{id:"profile",icon:"👤",lbl:t.navProfile}].map(nav=>(
+              <button key={nav.id} onClick={()=>setTab(nav.id)} style={{flex:1,padding:"10px 0 12px",background:"none",border:"none",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:3,borderTop:tab===nav.id?"2.5px solid #4ade80":"2.5px solid transparent",position:"relative"}}>
+                <span style={{fontSize:17,animation:nav.id==="bombando"&&bombBadge?"fire 2s infinite":"none"}}>{nav.icon}</span>
+                <span style={{fontSize:8.5,fontWeight:700,letterSpacing:.5,color:tab===nav.id?"#4ade80":"#252535"}}>{nav.lbl}</span>
+                {nav.badge>0&&<div style={{position:"absolute",top:5,right:"14%",width:14,height:14,borderRadius:"50%",background:nav.id==="bombando"?"#f97316":"#4ade80",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:700,color:"#fff",border:"2px solid #0f0f1a",animation:"bnc 1.5s infinite"}}>{nav.badge}</div>}
+              </button>
+            ))}
+          </div>
+        </>)}
+
+        {/* MODAL: Online timer */}
+        {showOpts && (
+          <Overlay onClose={()=>setShowOpts(false)} z={500}>
+            <div style={{padding:"24px 24px 32px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:20,fontWeight:800}}>{t.howLong}</h3>
+                <button onClick={()=>setShowOpts(false)} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              <p style={{color:"#3a3a55",fontSize:12,marginBottom:20}}>{t.autoOffHint}</p>
+              <div style={{display:"flex",flexDirection:"column",gap:9}}>
+                {ONLINE_OPTS.map(opt=>(
+                  <button key={opt.secs} onClick={()=>goOnline(opt.secs)} style={{display:"flex",alignItems:"center",gap:16,background:"rgba(74,222,128,.06)",border:"1px solid rgba(74,222,128,.15)",borderRadius:16,padding:"14px 18px",cursor:"pointer"}}>
+                    <div style={{width:44,height:44,borderRadius:12,background:"rgba(74,222,128,.1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20,flexShrink:0}}>{opt.icon}</div>
+                    <div style={{textAlign:"left",flex:1}}>
+                      <p style={{color:"#e5e5e5",fontSize:15,fontWeight:700}}>{lang==="en"?opt.en:opt.pt}</p>
+                      <p style={{color:"#3a3a55",fontSize:11,marginTop:2}}>{t.autoOffHint}</p>
+                    </div>
+                    <span style={{color:"#4ade80",fontSize:18}}>→</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Photo source choice */}
+        {photoPicker && (
+          <Overlay onClose={()=>setPhotoPicker(null)}>
+            <div style={{padding:24}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18}}>{t.cameraTitle}</h3>
+                <button onClick={()=>setPhotoPicker(null)} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              <p style={{color:"#3a3a55",fontSize:13,lineHeight:1.7,marginBottom:18}}>{t.cameraPerm}</p>
+              <div style={{display:"flex",gap:10}}>
+                <button onClick={()=>{setPhotoPicker(null);setTimeout(()=>cameraInputRef.current.click(),100);}} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:8,padding:"20px 0",background:"rgba(74,222,128,.07)",border:"1px solid rgba(74,222,128,.2)",borderRadius:16,cursor:"pointer"}}>
+                  <span style={{fontSize:36}}>📷</span>
+                  <p style={{color:"#4ade80",fontSize:13,fontWeight:700}}>{t.cameraBtn}</p>
+                  <p style={{color:"#3a3a55",fontSize:10}}>{t.cameraDesc}</p>
+                </button>
+                <button onClick={()=>{setPhotoPicker(null);setTimeout(()=>galleryInputRef.current.click(),100);}} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:8,padding:"20px 0",background:"rgba(96,165,250,.07)",border:"1px solid rgba(96,165,250,.2)",borderRadius:16,cursor:"pointer"}}>
+                  <span style={{fontSize:36}}>🖼️</span>
+                  <p style={{color:"#60a5fa",fontSize:13,fontWeight:700}}>{t.galleryBtn}</p>
+                  <p style={{color:"#3a3a55",fontSize:10}}>{t.galleryDesc}</p>
+                </button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Audio recorder */}
+        {audioCid && (
+          <Overlay onClose={closeAudio} z={600}>
+            <div style={{padding:28}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18}}>{t.audioTitle}</h3>
+                <button onClick={closeAudio} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              {audioStep==="perm" && (
+                <div style={{textAlign:"center",paddingBottom:12}}>
+                  <div style={{fontSize:44,marginBottom:14}}>🎙️</div>
+                  <p style={{color:"#888",fontSize:13,lineHeight:1.7,marginBottom:20}}>{t.audioPerm}</p>
+                  <button onClick={reqMic} style={{...V.pg,padding:"14px 48px",width:"auto",borderRadius:20}}>{t.allowMic}</button>
+                </div>
+              )}
+              {audioStep==="idle" && (
+                <div style={{textAlign:"center",paddingBottom:12}}>
+                  <p style={{color:"#3a3a55",fontSize:13,marginBottom:20}}>{lang==="pt"?"Grave até 1 minuto para a galera.":"Record up to 1 minute for the crew."}</p>
+                  <button onClick={startRec} style={{width:80,height:80,borderRadius:"50%",background:"rgba(248,113,113,.12)",border:"2px solid rgba(248,113,113,.4)",cursor:"pointer",fontSize:34,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>🎙️</button>
+                  <p style={{color:"#555",fontSize:11,marginTop:12}}>{t.tapRecord}</p>
+                </div>
+              )}
+              {audioStep==="rec" && (
+                <div style={{textAlign:"center",paddingBottom:12}}>
+                  <div style={{width:80,height:80,borderRadius:"50%",background:"rgba(248,113,113,.2)",border:"2px solid #f87171",display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:30,animation:"recPls 1s infinite",margin:"0 auto"}}>🎙️</div>
+                  <p style={{color:"#f87171",fontSize:22,fontWeight:800,marginTop:12}}>{audioSecs}s <span style={{fontSize:13,color:"#555"}}>/ 60s</span></p>
+                  <div style={{height:5,background:"rgba(255,255,255,.07)",borderRadius:3,margin:"12px 0"}}>
+                    <div style={{height:"100%",width:`${(audioSecs/60)*100}%`,background:"linear-gradient(90deg,#f87171,#fbbf24)",borderRadius:3,transition:"width 1s linear"}}/>
+                  </div>
+                  <button onClick={stopRec} style={{...V.pg,background:"linear-gradient(135deg,#f87171,#ef4444)"}}>{t.stopRec}</button>
+                </div>
+              )}
+              {audioStep==="done" && (
+                <div style={{paddingBottom:8}}>
+                  <p style={{color:"#4ade80",fontSize:12,fontWeight:600,marginBottom:12}}>✅ {audioSecs}s</p>
+                  <audio src={audioBlobUrl} controls style={{width:"100%",marginBottom:14}}/>
+                  <div style={{display:"flex",gap:8}}>
+                    <button onClick={()=>setAudioStep("idle")} style={{flex:1,...V.gg,padding:"12px",borderRadius:12}}>{t.reRecord}</button>
+                    <button onClick={saveAudio} style={{flex:2,...V.pg,padding:"12px"}}>{t.sendAudio}</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Friend menu */}
+        {friendMenu && !confirmAct && (
+          <Overlay onClose={()=>setFriendMenu(null)}>
+            <div style={{padding:24}}>
+              <div style={{display:"flex",gap:14,alignItems:"center",marginBottom:20}}>
+                <div style={{width:52,height:52,borderRadius:"50%",background:friendMenu.color,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>{friendMenu.emoji}</div>
+                <div><p style={{color:"#fff",fontSize:15,fontWeight:700}}>{friendMenu.name}</p><p style={{color:"#383852",fontSize:11,marginTop:2}}>{blocked.includes(friendMenu.id)?t.blocked:friendMenu.online?t.onlineNow:""}</p></div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                <button onClick={()=>setConfirmAct({friend:friendMenu,action:"delete"})} style={V.rr}>🗑️ {t.doDelete}</button>
+                {blocked.includes(friendMenu.id)?(
+                  <button onClick={()=>setConfirmAct({friend:friendMenu,action:"unblock"})} style={{...V.pg,background:"linear-gradient(135deg,#a78bfa,#7c3aed)"}}>🔓 {t.doUnblock}</button>
+                ):(
+                  <button onClick={()=>setConfirmAct({friend:friendMenu,action:"block"})} style={V.gg}>🚫 {t.doBlock}</button>
+                )}
+                <button onClick={()=>setFriendMenu(null)} style={V.gg}>{t.cancelBtn}</button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Friend action confirm */}
+        {confirmAct && (
+          <Overlay onClose={()=>setConfirmAct(null)} z={500}>
+            <div style={{padding:24}}>
+              <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18,marginBottom:12}}>
+                {confirmAct.action==="delete"?t.doDelete:confirmAct.action==="block"?t.doBlock:t.doUnblock}
+              </h3>
+              <p style={{color:"#888",fontSize:13,lineHeight:1.7,marginBottom:20}}>
+                {confirmAct.action==="delete"?t.confirmDelete:confirmAct.action==="block"?t.confirmBlock:t.confirmUnblock}
+              </p>
+              <div style={{display:"flex",gap:8}}>
+                <button onClick={()=>setConfirmAct(null)} style={{flex:1,...V.gg,padding:"12px",borderRadius:12}}>{t.cancelBtn}</button>
+                <button onClick={doFriendAct} style={{flex:1,padding:"12px",borderRadius:12,border:"none",cursor:"pointer",fontWeight:700,fontSize:13,fontFamily:"'DM Sans',sans-serif",...(confirmAct.action==="delete"?{background:"rgba(248,113,113,.15)",color:"#f87171",border:"1px solid rgba(248,113,113,.3)"}:confirmAct.action==="block"?{background:"rgba(167,139,250,.12)",color:"#a78bfa",border:"1px solid rgba(167,139,250,.3)"}:{background:"linear-gradient(135deg,#4ade80,#22c55e)",color:"#051205"})}}>{t.confirmBtn}</button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Invite */}
+        {showInv && (
+          <Overlay onClose={()=>setShowInv(false)} scroll>
+            <div style={{padding:24}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18}}>{t.inviteModalTitle}</h3>
+                <button onClick={()=>setShowInv(false)} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              <div style={{background:"rgba(74,222,128,.06)",border:"1px solid rgba(74,222,128,.18)",borderRadius:14,padding:"14px 16px",marginBottom:14}}>
+                <p style={{color:"#4ade80",fontSize:11,fontWeight:700,letterSpacing:.8,marginBottom:6}}>{t.yourLink}</p>
+                <p style={{color:"#ccc",fontSize:12,lineHeight:1.6,marginBottom:10}}>{t.linkDesc}</p>
+                <div style={{background:"rgba(0,0,0,.3)",borderRadius:10,padding:"10px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:10}}>
+                  <span style={{color:"#4ade80",fontSize:10,fontFamily:"monospace",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1}}>{myLink}</span>
+                  <button onClick={copyLink} style={{background:copiedLink?"rgba(74,222,128,.2)":"rgba(74,222,128,.1)",border:"1px solid rgba(74,222,128,.3)",borderRadius:8,padding:"5px 10px",cursor:"pointer",color:"#4ade80",fontSize:10,fontWeight:700,flexShrink:0}}>{copiedLink?t.copiedBtn:t.copyBtn}</button>
+                </div>
+                <button onClick={simulateLink} style={{width:"100%",padding:"9px",background:"rgba(96,165,250,.08)",border:"1px solid rgba(96,165,250,.2)",borderRadius:10,cursor:"pointer",color:"#60a5fa",fontSize:11,fontWeight:600}}>{t.simulateBtn}</button>
+              </div>
+              <div style={{background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.06)",borderRadius:12,padding:"10px 14px",marginBottom:14}}>
+                <p style={{color:"#ddd",fontSize:12,lineHeight:1.7}}>
+                  {totalInv} {t.invitesSent} {nextM ? t.moreNeeded.replace("{n}", nextM-totalInv) : t.allUnlocked}
+                </p>
+                {nextM && <div style={{height:4,background:"rgba(255,255,255,.06)",borderRadius:2,marginTop:8}}><div style={{height:"100%",width:`${Math.min(100,(totalInv/nextM)*100)}%`,background:"linear-gradient(90deg,#4ade80,#22c55e)",borderRadius:2}}/></div>}
+              </div>
+              {[
+                {lbl:t.viaWhatsApp, ic:"💬", cl:"#25d366", fn:sendWhatsApp,
+                 sub: lang==="en" ? "Opens WhatsApp with message" : "Abre o WhatsApp com a mensagem"},
+                {lbl:t.viaSMS,      ic:"📱", cl:"#4ade80", fn:sendSMS,
+                 sub: lang==="en" ? "Opens SMS with message" : "Abre o SMS com a mensagem"},
+                {lbl:t.viaEmail,    ic:"📧", cl:"#60a5fa", fn:sendEmail,
+                 sub: lang==="en" ? "Opens email with subject + body" : "Abre o e-mail com assunto e texto"},
+              ].map(opt=>(
+                <button key={opt.lbl} onClick={opt.fn} style={{width:"100%",display:"flex",alignItems:"center",gap:14,background:"rgba(255,255,255,.04)",border:"1px solid rgba(255,255,255,.07)",borderRadius:14,padding:"13px 16px",marginBottom:8,cursor:"pointer"}}>
+                  <div style={{width:44,height:44,borderRadius:12,background:`${opt.cl}10`,border:`1px solid ${opt.cl}25`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>{opt.ic}</div>
+                  <div style={{textAlign:"left",flex:1}}>
+                    <p style={{color:"#e2e2e2",fontSize:13,fontWeight:600}}>{opt.lbl}</p>
+                    <p style={{color:"#3a3a55",fontSize:10,marginTop:1}}>{opt.sub}</p>
+                  </div>
+                  <span style={{color:opt.cl,fontSize:18}}>→</span>
+                </button>
+              ))}
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Settings */}
+        {showSettings && (
+          <Overlay onClose={()=>setShowSettings(false)} scroll>
+            <div style={{padding:24}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18}}>{t.settingsTitle}</h3>
+                <button onClick={()=>setShowSettings(false)} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              {/* Language */}
+              <div style={{...V.card,padding:"14px 16px",marginBottom:10}}>
+                <p style={{color:"#e5e5e5",fontSize:13,fontWeight:700,marginBottom:12}}>🌐 {t.langTitle}</p>
+                <div style={{display:"flex",gap:8}}>
+                  {[["pt","🇧🇷 Português (BR)"],["en","🇺🇸 English"]].map(([code,lbl])=>(
+                    <button key={code} onClick={()=>setLang(code)} style={{flex:1,padding:"10px",background:lang===code?"rgba(74,222,128,.15)":"rgba(255,255,255,.05)",border:lang===code?"1.5px solid #4ade80":"1px solid rgba(255,255,255,.08)",borderRadius:11,cursor:"pointer",color:lang===code?"#4ade80":"#666",fontSize:12,fontWeight:700}}>{lbl}</button>
+                  ))}
+                </div>
+              </div>
+              {/* Screenshot */}
+              <div style={{...V.card,padding:"14px 16px",marginBottom:10}}>
+                <div style={{display:"flex",alignItems:"flex-start",gap:12}}>
+                  <span style={{fontSize:22,marginTop:2}}>🔒</span>
+                  <div><p style={{color:"#e5e5e5",fontSize:13,fontWeight:700,marginBottom:4}}>{t.screenshotTitle}</p><p style={{color:"#3a3a55",fontSize:11,lineHeight:1.6}}>{t.screenshotNote}</p></div>
+                </div>
+              </div>
+              {/* Delete account */}
+              <div style={{...V.card,padding:"14px 16px",border:"1px solid rgba(248,113,113,.15)",background:"rgba(248,113,113,.03)"}}>
+                <p style={{color:"#f87171",fontSize:13,fontWeight:700,marginBottom:4}}>🗑️ {t.deleteAccTitle}</p>
+                <p style={{color:"#3a3a55",fontSize:11,lineHeight:1.6,marginBottom:12}}>{t.deleteAccNote}</p>
+                <button onClick={()=>setShowDelConf(true)} style={V.rr}>{t.deleteBtn}</button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: Delete confirm */}
+        {showDelConf && (
+          <Overlay onClose={()=>setShowDelConf(false)} z={600}>
+            <div style={{padding:24}}>
+              <h3 style={{fontFamily:"'Syne',sans-serif",color:"#f87171",fontSize:18,marginBottom:12}}>⚠️ {t.deleteConfirmTitle}</h3>
+              <p style={{color:"#888",fontSize:13,lineHeight:1.8,marginBottom:20}}>{t.deleteConfirmNote}</p>
+              <div style={{display:"flex",gap:8}}>
+                <button onClick={()=>setShowDelConf(false)} style={{flex:1,...V.gg,padding:"12px",borderRadius:12}}>{t.cancelBtn}</button>
+                <button onClick={deleteAccount} style={{flex:1,...V.rr,padding:"12px",borderRadius:12}}>{t.deleteConfirmBtn}</button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* MODAL: New Event */}
+        {showNewEv && (
+          <Overlay onClose={()=>setShowNewEv(false)} scroll>
+            <div style={{padding:"20px 20px 28px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+                <h3 style={{fontFamily:"'Syne',sans-serif",color:"#fff",fontSize:18}}>{lang==="pt"?"Novo Chamado":"New Event"}</h3>
+                <button onClick={()=>setShowNewEv(false)} style={{background:"rgba(255,255,255,.07)",border:"none",width:30,height:30,borderRadius:"50%",color:"#666",fontSize:18,cursor:"pointer"}}>×</button>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:14}}>
+                <div><span style={V.lbl}>ÍCONE</span>
+                  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{["🎉","🍕","🎬","🏖️","🍺","🎮","🏃","☕","🥩","🎶","🌅","🎊"].map(e=>(
+                    <button key={e} onClick={()=>setEvEmoji(e)} style={{width:42,height:42,borderRadius:10,background:evEmoji===e?"rgba(74,222,128,.15)":"rgba(255,255,255,.05)",border:evEmoji===e?"1.5px solid #4ade80":"1px solid rgba(255,255,255,.07)",fontSize:21,cursor:"pointer"}}>{e}</button>
+                  ))}</div>
+                </div>
+                <div><span style={V.lbl}>{lang==="pt"?"TÍTULO *":"TITLE *"}</span>
+                  <input value={evTitle} onChange={e=>setEvTitle(e.target.value)} placeholder={lang==="pt"?"Ex: Pôr do sol na Beira Mar":"E.g.: Sunset at Beira Mar"} style={{...V.inp,border:evTitle.trim()?"1px solid rgba(74,222,128,.3)":"1px solid rgba(255,255,255,.1)"}}/>
+                </div>
+                <div><span style={V.lbl}>{lang==="pt"?"LOCAL *":"PLACE *"}</span>
+                  {evPlace?(
+                    <div style={{background:"rgba(74,222,128,.07)",border:"1px solid rgba(74,222,128,.3)",borderRadius:12,padding:"11px 14px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                      <div><p style={{color:"#4ade80",fontSize:13,fontWeight:600}}>{evPlace.icon} {evPlace.name}</p><p style={{color:"#383852",fontSize:10,marginTop:2}}>{evPlace.address}</p></div>
+                      <button onClick={()=>setEvPlace(null)} style={{background:"none",border:"none",color:"#555",cursor:"pointer",fontSize:18}}>✕</button>
+                    </div>
+                  ):(
+                    <div style={{position:"relative"}}>
+                      <input value={plSrch} onChange={e=>setPlSrch(e.target.value)} placeholder={lang==="pt"?"Buscar em Fortaleza…":"Search in Fortaleza…"} style={V.inp}/>
+                      {plSrch&&filtPlaces.length>0&&(
+                        <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#1a1a2e",border:"1px solid rgba(255,255,255,.1)",borderRadius:12,marginTop:4,overflow:"hidden",boxShadow:"0 12px 40px rgba(0,0,0,.6)",zIndex:50}}>
+                          {filtPlaces.slice(0,5).map(p=>(
+                            <button key={p.id} onClick={()=>{setEvPlace(p);setPlSrch("");}} style={{width:"100%",background:"none",border:"none",padding:"11px 14px",cursor:"pointer",display:"flex",gap:10,alignItems:"center",borderBottom:"1px solid rgba(255,255,255,.05)",textAlign:"left"}}>
+                              <span style={{fontSize:22}}>{p.icon}</span>
+                              <div><p style={{color:"#e2e2e2",fontSize:13,fontWeight:600}}>{p.name}</p><p style={{color:"#383852",fontSize:10}}>{p.cat}</p></div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div style={{display:"flex",gap:10}}>
+                  <div style={{flex:1}}><span style={V.lbl}>{lang==="pt"?"DATA *":"DATE *"}</span><input type="date" value={evDate} onChange={e=>setEvDate(e.target.value)} style={{...V.inp,colorScheme:"dark",border:evDate?"1px solid rgba(74,222,128,.3)":"1px solid rgba(255,255,255,.1)"}}/></div>
+                  <div style={{flex:1}}><span style={V.lbl}>{lang==="pt"?"HORA *":"TIME *"}</span><input type="time" value={evTime} onChange={e=>setEvTime(e.target.value)} style={{...V.inp,colorScheme:"dark",border:evTime?"1px solid rgba(74,222,128,.3)":"1px solid rgba(255,255,255,.1)"}}/></div>
+                </div>
+                <div><span style={V.lbl}>{lang==="pt"?`CONVIDAR${evGroup.length===0?" (todos)":""}`:  `INVITE${evGroup.length===0?" (all)":""}`}</span>
+                  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{friends.map(f=>{const sel=evGroup.includes(f.id);return(
+                    <button key={f.id} onClick={()=>setEvGroup(p=>sel?p.filter(x=>x!==f.id):[...p,f.id])} style={{display:"flex",alignItems:"center",gap:5,padding:"6px 11px",background:sel?`${f.color}18`:"rgba(255,255,255,.04)",border:`1px solid ${sel?f.color:"rgba(255,255,255,.07)"}`,borderRadius:20,cursor:"pointer"}}>
+                      <span style={{fontSize:16}}>{f.emoji}</span><span style={{fontSize:11,color:sel?"#fff":"#555",fontWeight:sel?700:400}}>{f.name.split(" ")[0]}</span>
+                    </button>
+                  );})}
+                  </div>
+                </div>
+                {!evValid&&<div style={{background:"rgba(251,191,36,.06)",border:"1px solid rgba(251,191,36,.15)",borderRadius:10,padding:"9px 13px"}}>
+                  <p style={{color:"#fbbf24",fontSize:11}}>{lang==="pt"?"Faltam:":"Missing:"} {[!evTitle.trim()&&(lang==="pt"?"título":"title"),!evPlace&&(lang==="pt"?"local":"place"),!evDate&&(lang==="pt"?"data":"date"),!evTime&&(lang==="pt"?"hora":"time")].filter(Boolean).join(", ")}</p>
+                </div>}
+                <button onClick={doCreateEvent} disabled={!evValid} style={{...V.pg,opacity:evValid?1:.35,cursor:evValid?"pointer":"not-allowed"}}>
+                  {evValid?(lang==="pt"?"Enviar Chamado 🚀":"Send Event 🚀"):(lang==="pt"?"Preencha os campos *":"Fill required fields *")}
+                </button>
+              </div>
+            </div>
+          </Overlay>
+        )}
+
+        {/* Photo viewer */}
+        {photoView && (() => {
+          const list = photos[photoView.cid]||[], ph=list[photoView.idx]; if(!ph) return null;
+          return(
+            <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,.96)",display:"flex",flexDirection:"column",zIndex:700,animation:"fadeIn .2s ease"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"16px 20px",flexShrink:0}}>
+                <div><p style={{color:"#fff",fontSize:13,fontWeight:600}}>{ph.author}</p><p style={{color:"#555",fontSize:11}}>{ph.ts}</p></div>
+                <div style={{display:"flex",gap:10,alignItems:"center"}}>
+                  <span style={{color:"#555",fontSize:12}}>{photoView.idx+1}/{list.length}</span>
+                  <button onClick={()=>setPhotoView(null)} style={{background:"rgba(255,255,255,.08)",border:"none",width:32,height:32,borderRadius:"50%",color:"#aaa",fontSize:18,cursor:"pointer"}}>×</button>
+                </div>
+              </div>
+              <div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",padding:"0 16px"}}>
+                <img src={ph.url} alt="" style={{maxWidth:"100%",maxHeight:"100%",borderRadius:16,objectFit:"contain"}}/>
+              </div>
+              <div style={{display:"flex",justifyContent:"center",gap:12,padding:"16px 20px 28px",flexShrink:0}}>
+                <button onClick={()=>setPhotoView(v=>({...v,idx:Math.max(0,v.idx-1)}))} disabled={photoView.idx===0} style={{padding:"10px 24px",background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.1)",borderRadius:12,cursor:"pointer",color:"#888",fontSize:14,opacity:photoView.idx===0?.35:1}}>←</button>
+                <button onClick={()=>setPhotoView(v=>({...v,idx:Math.min(list.length-1,v.idx+1)}))} disabled={photoView.idx===list.length-1} style={{padding:"10px 24px",background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.1)",borderRadius:12,cursor:"pointer",color:"#888",fontSize:14,opacity:photoView.idx===list.length-1?.35:1}}>→</button>
+              </div>
+            </div>
+          );
+        })()}
+
+      </div>
+    </div>
+  );
+}
+
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
